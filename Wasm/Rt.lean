@@ -216,6 +216,11 @@ def ofScientific (m : UInt32) (neg : Bool) (e : UInt32) : Float :=
   let x := (shr m 1).toFloat
   if e == 1 then x else if neg then x / pow10 (shr e 1) 1 else x * pow10 (shr e 1) 1
 
+def lean_usize_to_nat (a : UInt32) : BaseIO UInt32 := lean_uint32_to_nat a
+/-- Constructor number of a value, which may be a boxed constant. -/
+def lean_obj_tag_nat (p : UInt32) : BaseIO UInt32 := do
+  if p &&& 1 == 1 then return p else return ((← load8 (p + 4)) <<< 1) ||| 1
+
 /-! ## Boxed scalars -/
 
 def boxU32 (v : UInt32) : BaseIO UInt32 := do
@@ -312,6 +317,16 @@ def lean_array_to_list (a : UInt32) : BaseIO UInt32 := do
   let r ← toListGo a (← load32 (a + 8)) 1
   dec a
   return r
+
+partial def ofListGo (a l : UInt32) : BaseIO UInt32 := do
+  if l &&& 1 == 1 then return a
+  let v ← load32 (l + 8)
+  inc v
+  ofListGo (← lean_array_push a v) (← load32 (l + 12))
+def lean_array_mk (l : UInt32) : BaseIO UInt32 := do
+  let a ← ofListGo (← mkArr tArray 8 32) l
+  dec l
+  return a
 
 def lean_array_pop (a : UInt32) : BaseIO UInt32 := do
   let a ← ensureExcl a
@@ -450,6 +465,8 @@ def lean_string_push (a : UInt32) (ch : UInt32) : BaseIO UInt32 := do
   store32 (a + 16) (la + 1)
   return a
 
+/-- One byte of a string, without a bounds check. All text in the game is ASCII. -/
+def ax_str_byte (a i : UInt32) : BaseIO UInt32 := load8 (a + 20 + i)
 def lean_string_length (a : UInt32) : BaseIO UInt32 := return ((← load32 (a + 16)) <<< 1) ||| 1
 def lean_string_utf8_byte_size (a : UInt32) : BaseIO UInt32 := return (((← load32 (a + 8)) - 1) <<< 1) ||| 1
 

@@ -213,6 +213,11 @@ def bindVar (x : VarId) (ty : IRType) : F Nat := do
 def getVar (x : VarId) : F I := do
   match (← get).cv[x.idx]? with
   | some (.flt v) => return .f64c v
+  | some (.nat n) =>
+    -- a number too big for a small `Nat` only traps when it is really used, since most of them are folded away
+    let ty := (← get).tys.getD x.idx .object
+    if n ≥ 2^31 && !ty.isScalar then return .unreach
+    return .lget ((← get).vars.getD x.idx 99999)
   | _ => return .lget ((← get).vars.getD x.idx 99999)
 
 def getArg : Arg → F I
@@ -321,6 +326,13 @@ def emitExpr (dst : Nat) (ty : IRType) (e : IR.Expr) : F (Array I) := do
   | .proj i x => return #[← getVar x, .mem 0x28 2 (8 + 4 * i), .lset dst]
   | .uproj i x => return #[← getVar x, .mem 0x28 2 (8 + 4 * i), .lset dst]
   | .sproj n off x => return #[← getVar x, withOff (8 + 4 * n + off) (loadOp ty), .lset dst]
+  | .fap ``Float.ofScientific #[.var m, .var s, .var e] =>
+    -- Lean may pass a truth value from an outer `if` as the sign of the exponent, so only the sign is unknown here
+    let cv := (← get).cv
+    match cv[m.idx]?, cv[e.idx]? with
+    | some (.nat m), some (.nat e) =>
+      return #[.f64c (Float.ofScientific m true e), .f64c (Float.ofScientific m false e), ← getVar s, o 0x1B, .lset dst]
+    | _, _ => return (← emitCall ``Float.ofScientific #[.var m, .var s, .var e]).push (.lset dst)
   | .fap c ys => return (← emitCall c ys).push (.lset dst)
   | .pap c ys =>
     let some d ← getDecl? c | return #[.unreach]
@@ -355,7 +367,7 @@ def emitExpr (dst : Nat) (ty : IRType) (e : IR.Expr) : F (Array I) := do
     | .uint64 => return #[.i64c n.toUInt64, .lset dst]
     | .float => return #[.f64c (Float.ofNat n), .lset dst]
     | .uint8 | .uint16 | .uint32 | .usize => return #[.i32c n.toUInt32, .lset dst]
-    | _ => if n < 2^31 then return #[.i32c (2 * n + 1).toUInt32, .lset dst] else return #[.unreach]
+    | _ => if n < 2^31 then return #[.i32c (2 * n + 1).toUInt32, .lset dst] else return #[]
   | .lit (.str s) => return #[.i32c (← strLit s).toUInt32, .lset dst]
   | .isShared x => return #[← getVar x, .mem 0x28 2 0, .i32c 1, o 0x47, .lset dst]
 
@@ -414,11 +426,20 @@ partial def emitBody : FnBody → F (Array I)
     if cs.size == 2 then
       let some a := cs[0]? | return #[]
       let some b := cs[1]? | return #[]
-      let (c, a, b) := match a, b with
-        | .ctor i a, b => (i.cidx, a, b.body)
-        | a, .ctor i b => (i.cidx, b, a.body)
-        | a, b => (0, a.body, b.body)
-      return tag ++ #[.i32c c.toUInt32, o 0x46, .ite (← emitBody a) (← emitBody b), .unreach]
+      let idx := fun | Alt.ctor i _ => some i.cidx | _ => none
+      let (c, a, b, d) := match a, b with
+        | .ctor i a, b => (i.cidx, a, b.body, idx b)
+        | a, .ctor i b => (i.cidx, b, a.body, idx a)
+        | a, b => (0, a.body, b.body, none)
+      -- The compiler reuses the tested variable as a constant inside a branch, so its value must be known there.
+      let known := fun (k : Option Nat) (e : FnBody) => do
+        let old := (← get).cv[x.idx]?
+        if xty.isScalar then
+          if let some k := k then modify fun s => { s with cv := s.cv.insert x.idx (.nat k) }
+        let r ← emitBody e
+        modify fun s => { s with cv := match old with | some v => s.cv.insert x.idx v | none => s.cv.erase x.idx }
+        return r
+      return tag ++ #[.i32c c.toUInt32, o 0x46, .ite (← known (some c) a) (← known d b), .unreach]
     -- a jump table over nested blocks
     let base := 1000000 + (← get).locals.size * 1000
     let _ ← newLocal .i32
