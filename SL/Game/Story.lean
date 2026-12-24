@@ -75,6 +75,7 @@ def list : Array Job := #[
   { name := "SIDE CONDITION", who := 3, act := 1, brief := "Follow the bookkeeper", at' := X 3 4 9.5 30, pay := 1100, steps := #[
       .talk 3 none #[(3, "Ines. I read machines the way Vera reads proofs."), (3, "The ledger names a print shop but no address. The bookkeeper drives there every evening."),
         (0, "So we follow him."), (3, "You follow him. Too close and he gets nervous. Too far and he is gone.")],
+      .take (X 3 4 5.2 45) 0 2 "Take the wagon that Ines borrowed",
       .tail (X 5 4 1.9 40) pi 0 60 "Follow the bookkeeper",
       .say 3 "He stopped. The shop is behind the old market. Go and look at the door.",
       .go (X 8 7 9.5 40) 5 "Look at the print shop" 0 false,

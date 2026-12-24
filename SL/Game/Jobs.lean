@@ -215,7 +215,9 @@ def coach (s : World) : String :=
   | some (_, .rings ..) => "SPACE climbs, SHIFT sinks, W tips forward, A and D turn"
   | some (_, .clear ..) => if dist > 70.0 then "Follow the gold arrows to the gang" else if s.gun == 0 || s.gun == 5 then "Press 3 for the rifle, and hold the right mouse button to aim" else "Red points on the radar are the gang. Fight from behind cover"
   | some (_, .wreck ..) => if !car && dist > 40.0 then "Take a car with F and catch up" else "Ram it, or press 3 and shoot. Shots at the wheels slow it down"
-  | some (_, .tail ..) => if dist < 16.0 then "Too close! Drop back" else if dist > 85.0 then "Too far! Catch up" else "Good distance. Keep it between 20 and 80 metres"
+  | some (_, .tail ..) =>
+    if s.sub == 0 then (if car then "Drive up to the gold diamond. He waits until you are behind him" else "Get in any car: stand next to it and press F")
+    else if dist < 14.0 then "Too close! Drop back" else if dist > 100.0 then "Too far! Catch up" else "Good distance. Keep it between 15 and 100 metres"
   | some (_, .jump ..) => if car then s!"Hit the ramp at full speed with SHIFT. Best try: {s.lastJump.toUInt32} m" else "Get back in the car with F"
   | some (_, .fare ..) => if car then "Stop next to the gold diamond" else "Get back in the taxi with F"
   | _ => ""
@@ -340,7 +342,9 @@ def tick (dt : Float) : G Unit := do
       modify fun s => { s with scene := false, npc := none }
       next
     return
-  if s.jobT > 0.0 then
+  -- the bookkeeper waits until the player is behind him
+  let waits := match st with | .tail .. => s.sub == 0 | _ => false
+  if s.jobT > 0.0 && !waits then
     let t := s.jobT - dt
     modify fun s => { s with jobT := fmax t 0.0 }
     if t ≤ 0.0 then
@@ -355,7 +359,14 @@ def tick (dt : Float) : G Unit := do
   | .tail .. =>
     if lost then fail "The bookkeeper will not lead anybody anywhere now" else
     let d := (goal s).elim 0.0 fun g => g.1.distF me
-    let k := if d < 16.0 then 0.34 else if d > 85.0 then 0.16 else -0.10
+    if s.sub == 0 then
+      if s.inCar != 0 && d < 50.0 then
+        modify fun s => { s with sub := 1 }
+        line 3 "There he goes. Stay behind him."
+      return
+    -- waiting behind him at a red light is not suspicious
+    let moves := (s.carIdx s.jobCar).elim false fun i => s.cars[i]!.b.v.len > 4.0
+    let k := if d < 6.5 || d < 14.0 && moves then 0.25 else if d > 100.0 then 0.12 else -0.12
     let u := sat (s.susp + k * dt)
     modify fun s => { s with susp := u }
     if u ≥ 1.0 then fail (if d < 40.0 then "He noticed you" else "You lost him")
@@ -383,7 +394,12 @@ def tick (dt : Float) : G Unit := do
   | .wreck .. =>
     if lost then next
     else match s.carIdx s.jobCar with
-      | some i => if s.cars[i]!.b.p.distF me > 520.0 then fail "The driver got away"
+      | some i =>
+        -- the driver can only escape after the player has caught up once
+        let d := s.cars[i]!.b.p.distF me
+        if s.sub == 0 then
+          if d < 150.0 then modify fun s => { s with sub := 1 }
+        else if d > 460.0 then fail "The driver got away"
       | none => pure ()
   | .jump len _ => if s.lastJump ≥ len then next
   | .fare p _ =>

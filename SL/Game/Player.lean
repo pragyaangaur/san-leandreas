@@ -130,7 +130,8 @@ def vehicles (dt : Float) (course : Array V3) : G Unit := do
     if !c.dead && !c.asleep then
       let c' ← match c.role with
         | 1 => if (i + s.tick) % 2 == 0 then Crowd.roadAI i c (dt * 2.0) else pure c
-        | 5 | 7 => Crowd.roadAI i c dt
+        | 7 => if s.sub == 0 then pure { c with d := { brake := 1.0, hand := true } } else Crowd.roadAI i c dt
+        | 5 => Crowd.roadAI i c dt
         | 3 => if s.heat ≥ 1.0 then (if c.crew > 0 then Crowd.copAI i c dt else pure { c with d := { brake := 1.0, hand := true } })
                else pure { c with role := 1, c := Crowd.nextNode c.a c.bn 0.5 none }
         | 4 => if s.count > 0.0 then pure { c with d := { brake := 1.0, hand := true } } else pure (Crowd.raceAI c dt course (clampF (1.0 + 0.012 * ((me - c.b.p).dot c.b.fwd)) 0.82 1.28))
