@@ -137,6 +137,7 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
   let mut spinR := c.spinR
   -- All wheels read the same velocity. If each one saw the push of the wheel before it, the car would pull to one side.
   let still := b
+  let mut deep := 0.0
   for i in [0:4] do
     let r := hub i
     let p := b.p + r
@@ -148,7 +149,9 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
     if x > -droop && u.y > 0.25 then
       touch := touch + 1
       let rate := clampF ((xc - x0) / dt) (-6.0) 6.0
-      let extra := if x > 0.12 then (x - 0.12) * kS * 5.0 else 0.0
+      -- the bump stop pushes hard on the way in and gives little back, so a car does not bounce like a ball
+      deep := fmax deep x
+      let extra := if x > 0.12 then (x - 0.12) * kS * (if (still.velAt r).dot n > 0.0 then 0.8 else 5.0) else 0.0
       -- the anti-roll bar moves load to the outer wheel
       let bar := 0.45 * kS * (xc - old[if i % 2 == 0 then i + 1 else i - 1]!)
       let nf := clampF (kS * (xc + droop) + bar + kD * rate + extra) 0.0 (m * 45.0)
@@ -181,6 +184,8 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
       if rear then
         slip := fmax slip (fmax (smoothF 1.6 5.5 vs.abs) (fmax (if over > 1.05 && drive.abs > 0.0 then sat ((over - 1.0) * 1.4) else 0.0) (if locked && vl.abs > 3.0 then 0.9 else 0.0)))
         if braking > 0.8 && vl > 9.0 then slip := fmax slip 0.35
+  -- a very hard landing must not push the car through the road
+  if deep > 0.24 then b := { b with p := b.p + ⟨0, deep - 0.24, 0⟩ }
   -- air, turning resistance and a little help against spins
   let sp := b.v.len
   b := { b with v := b.v + (dt * (-(0.36 + (power / (top * top * top) - 0.36) * 0.75) * sp / m)) * b.v }
