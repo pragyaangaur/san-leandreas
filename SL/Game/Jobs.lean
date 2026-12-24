@@ -130,7 +130,7 @@ def fail (why : String) : G Unit := do
 
 def begin' (k : Nat) : G Unit := do
   sound 3 0.7
-  modify fun s => { s with job := k + 1, step := 0, retryT := 0, lines := #[], banner := {} }
+  modify fun s => { s with job := k + 1, step := 0, retryT := 0, rob := 0, peds := s.peds.filter (·.role != 2), lines := #[], banner := {} }
   enter
 
 /-- go back to the last checkpoint with the same kind of vehicle -/
@@ -141,7 +141,7 @@ def retry : G Unit := do
   let y ← floorY s.cp.x s.cp.z (s.cp.y + 2.0)
   modify fun s => { s with job := s.cpJob, step := s.cpStep, retryT := 0, lines := #[], banner := {}, heat := 0, seen := 0, chop := none, fade := 1, inCar := 0, armour := fmax s.armour 50,
                            cars := s.cars.filter fun c => c.role != 3 && c.b.p.distF s.cp > 9.0, peds := s.peds.filter fun p => p.role != 1,
-                           ammo := #[0, max s.ammo[1]! 40, max s.ammo[2]! 90, max s.ammo[3]! 12, max s.ammo[4]! 2, 0],
+                           ammo := #[0, max s.ammo[1]! 40, max s.ammo[2]! 90, max s.ammo[3]! 12, max s.ammo[4]! 2, 0, max s.ammo[6]! 64, max s.ammo[7]! 5], mag := Fight.magSize, reload := 0, nades := max s.nades 2,
                            me := { s.me with p := ⟨s.cp.x, y, s.cp.z⟩, v := V3.zero, yaw := s.cpYaw, act := .idle, hp := 100 }, cyaw := s.cpYaw }
   if s.cpCar < 9 then
     let id ← Crowd.spawnCar s.cpCar ⟨s.cp.x, y, s.cp.z⟩ s.cpYaw 2
@@ -280,6 +280,43 @@ def clearThings : G Unit := do
   for (_, _, r) in (← get).ramps do if r != 0 then Mem.storeF32 (r + 24) (-1.0)
   modify fun s => { s with ramps := #[], junk := #[], gone := s.gone.map fun _ => 0.0 }
 
+/-- shops with a till: the clerk stands at these places -/
+def tills : Array V3 := #[X 5 3 9.5 20, X 7 4 9.5 60, X 3 5 9.5 20, X 8 6 9.5 65, X 10 5 9.5 20, X 5 7 9.5 60]
+
+/-- a hold-up: stay close to the clerk while the bag fills -/
+def holdUp (dt : Float) (act : Bool) : G String := do
+  let s ← get
+  let me := s.me.p
+  if s.rob != 0 then
+    let k := s.rob - 1
+    let p := tills[k]!
+    let t := s.robT + dt
+    let coins := (t * 2.5).floor != (s.robT * 2.5).floor
+    set { s with robT := t }
+    if coins then
+      let n ← randN 26
+      modify fun s => { s with cash := s.cash + 14 + n, cashShow := 2.0 }
+      sound 3 0.25
+    -- the silent alarm
+    if s.robT < 2.5 && t ≥ 2.5 then
+      Fight.crime 1.0 2.0 true
+      modify fun s => { s with heat := fmax s.heat (if s.noHeat then 0.0 else 2.0) }
+      say "The clerk pressed the alarm. The police are coming." 4
+    if p.distF me > 6.0 || t > 10.0 || s.inCar != 0 then
+      modify fun s => { s with rob := 0, robGone := s.robGone.set! k (s.time + 300.0) }
+      if t > 10.0 then say "The till is empty. Run!" 3
+    return s!"FILLING THE BAG   {(fmin 100.0 (t * 10.0)).toUInt32}%"
+  if s.inCar != 0 then return ""
+  for h : k in [0:tills.size] do
+    if tills[k].distF me < 3.4 then
+      if s.robGone.getD k 0.0 > s.time then return "The till is still empty"
+      if s.gun == 0 || s.gun == 5 then return "Hold a gun to rob this shop"
+      if act then
+        modify fun s => { s with rob := k + 1, robT := 0.0 }
+        sound 7 0.4
+      return "E   HOLD UP THE SHOP"
+  return ""
+
 /-- drive or walk into a shop, find gems, start jobs -/
 def world (dt : Float) (act : Bool) : G String := do
   let s ← get
@@ -318,11 +355,12 @@ def world (dt : Float) (act : Bool) : G String := do
           modify fun s => { s with cash := s.cash - 200, cashShow := 4, heat := 0, seen := 0, cars := s.cars.map fun c => if c.id == s.inCar then { c with hp := 100, fire := 0, flats := 0, turbo := 1, col } else c }
           say "Good as new. The police lost your trail."
       if kind == 1 && s.inCar == 0 then
-        hint := "E   AMMO AND ARMOUR   $150"
+        hint := "E   AMMO, GRENADES AND ARMOUR   $150"
         if act then
           if s.cash < 150 then sound 9 0.4 else
           sound 3 0.8
-          modify fun s => { s with cash := s.cash - 150, cashShow := 4, armour := 100, ammo := #[0, s.ammo[1]! + 60, s.ammo[2]! + 180, s.ammo[3]! + 24, s.ammo[4]! + 4, 0] }
+          modify fun s => { s with cash := s.cash - 150, cashShow := 4, armour := 100, ammo := #[0, s.ammo[1]! + 60, s.ammo[2]! + 180, s.ammo[3]! + 24, s.ammo[4]! + 4, 0, s.ammo[6]! + 160, s.ammo[7]! + 15], mag := Fight.magSize, nades := 5 }
+  if hint == "" && s.job == 0 then hint ← holdUp dt act
   if hint == "" && s.inCar == 0 then
     if s.cars.any fun c => !c.dead && c.b.p.dist me < 4.0 then hint := "F   GET IN"
   return hint
@@ -424,7 +462,7 @@ def respawn (dt : Float) : G Unit := do
     let fee := min s.cash (s.cash / 10 + 50)
     modify fun s => { s with over := 0, slow := 1, heat := 0, seen := 0, grab := 0, inCar := 0, cash := s.cash - fee, cashShow := 5, fade := 1, hurt := 0, chop := none, rockets := #[],
                              cars := (s.cars.map fun c => if c.role == 2 then { c with role := 0 } else c).filter (·.role != 3), peds := s.peds.filter fun p => p.role != 1,
-                             me := { Person.hero with p, yaw := 0 }, cyaw := 0, cpitch := -0.1, idle := 0, spikes := #[], spot := false }
+                             me := { Person.hero with p, yaw := 0 }, cyaw := 0, cpitch := -0.1, idle := 0, spikes := #[], spot := false, tipId := 0, rob := 0, mag := Fight.magSize, reload := 0 }
 
 /-- target line on the radar, once per second -/
 def guide : G Unit := do
@@ -472,6 +510,29 @@ def draw : G Unit := do
     for h : k in [0:list.size] do
       if unlocked s k then beacon st eye list[k].at' (if doneBit s k then 1.0 else 1.6) (if doneBit s k then ⟨0.20, 0.5, 0.3⟩ else ⟨1, 0.72, 0.2⟩) t
   for (kind, p) in shops do beacon st eye p 1.8 (if kind == 0 then ⟨0.3, 0.6, 1⟩ else ⟨1, 0.3, 0.25⟩) t
+  -- clerks, and things to pick up
+  if s.job == 0 then
+    for h : k in [0:tills.size] do
+      let p := tills[k]
+      if p.dist eye < 110.0 then
+        let y ← floorY p.x p.z (p.y + 2.0)
+        let q := Person.make (k * 13 + 5).toUInt32 (300 + k) ⟨p.x, y, p.z⟩ 0
+        let yaw := if s.me.p.distF p < 12.0 then yawOf (s.me.p - p) else pi * 0.5
+        Person.draw st { q with yaw, act := if s.rob == k + 1 then .hands else .idle } (Quat.yaw yaw) 0 t
+        if s.robGone.getD k 0.0 < s.time then beacon st eye ⟨p.x, y, p.z⟩ 1.2 ⟨0.25, 0.9, 0.35⟩ t
+  for d in s.drops do
+    if d.p.dist eye < 70.0 then
+      let c := (t * 2.4).cos; let n := (t * 2.4).sin
+      let p := d.p + ⟨0, 0.35 + 0.06 * (t * 3.0).sin, 0⟩
+      let k : Float := if d.kind == 0 then 0.24 else 1.15
+      let x : V3 := ⟨k * c, 0, -k * n⟩; let z : V3 := ⟨k * n, 0, k * c⟩
+      if d.kind == 0 then R.add st 14 x ⟨0, 0.05, 0⟩ ((0.5 : Float) • z) p V3.zero 0.16 0.55 0.22 0 0 0 0 0
+      else R.add st (if d.kind == 1 then Props.pistol else if d.kind == 4 then Props.tube else Props.rifle).toUInt32 x ⟨0, k, 0⟩ z p V3.zero 1 1 1 0 0 0 1 0
+      R.puff st p 0.45 (if d.kind == 0 then ⟨0.2, 1.1, 0.35⟩ else ⟨0.3, 0.7, 1.5⟩) 0.45 0 1 0.4 0
+  -- the witness on the phone
+  if s.tipId != 0 then
+    if let some w := s.peds.find? (·.id == s.tipId) then
+      R.puff st (w.p + ⟨0, 2.15, 0⟩) (0.17 + 0.04 * (t * 9.0).sin) ⟨0.5, 1.2, 2.4⟩ 1.8 0 1 0.2 0
   -- people of the story
   let who := match s.npc with
     | some (w, p, yaw) => some (w, p, yaw, (match s.lines[0]? with | some (q, _) => q == w | none => false))

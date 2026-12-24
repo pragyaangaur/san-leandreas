@@ -60,7 +60,7 @@ def keys (i : Input) : G Bool := do
   if ← i.hit 77 then toggle 2; sound 11 0.5
   if (← i.hit 80) || (← i.hit 112) then toggle 3; sound 11 0.5
   if ← i.hit 27 then modify fun s => { s with menu := 0 }
-  if ← i.hit 82 then
+  if (← i.hit 82) && s.inCar != 0 then
     let r := (s.radio + 1) % 4
     modify fun s => { s with radio := r, note := (#["Radio off", "SORRY FM: synthwave for night drives", "INDUCTION 101: slow beats", "BIG O BANG: fast and loud"][r]!), noteT := 3 }
   if (← get).menu == 1 then

@@ -81,6 +81,7 @@ def peek (k : UInt32) : BaseIO Float := do
     | 35 => g.jobT | 36 => g.lastJump
     | 37 => car.elim 0 (·.gear.toFloat) | 38 => car.elim 0 (·.rpm) | 39 => car.elim 0 (·.turbo) | 40 => car.elim 0 (·.flats.toFloat) | 41 => if g.spot then 1 else 0 | 42 => g.seen | 43 => car.elim 0 (·.slip)
     | 44 => (g.cars.filter fun c => c.role == 3 && c.b.p.dist g.me.p < 40.0).size.toFloat | 45 => g.spikes.size.toFloat | 46 => if g.scene then 1 else 0 | 47 => g.susp | 48 => g.done.toFloat | 49 => g.count | 50 => g.retryT
+    | 51 => g.tipId.toFloat | 52 => g.drops.size.toFloat | 53 => (g.mag.getD g.gun 0).toFloat | 54 => car.elim 0 (·.steer) | 55 => g.reload | 56 => g.robT | 57 => g.nades.toFloat | 58 => g.aimAt.toFloat | 59 => g.gun.toFloat | 60 => (g.peds.filter fun p => p.act == .hands).size.toFloat
     | _ => 0
   rootPut g
   return r

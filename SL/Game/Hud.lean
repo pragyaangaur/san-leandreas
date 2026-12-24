@@ -103,6 +103,9 @@ def blips (s : World) : Array (V3 × Float × V3 × Bool) := Id.run do
   if s.job == 0 then
     for h : k in [0:Story.list.size] do
       if Jobs.doneBit s k then r := r.push (mint, 3.2, Story.list[k].at', false)
+  if s.job == 0 then for p in Jobs.tills do r := r.push (⟨0.35, 0.9, 0.45⟩, 3.0, p, false)
+  if s.tipId != 0 && fractF (s.time * 3.0) < 0.6 then
+    if let some w := s.peds.find? (·.id == s.tipId) then r := r.push (white, 4.0, w.p, true)
   for (kind, p) in Jobs.shops do r := r.push (if kind == 0 then sky else coral, 3.6, p, false)
   for q in s.cars do
     if q.role == 3 && !q.dead then r := r.push (if fractF (s.time * 2.0) < 0.5 then ⟨1, 0.2, 0.2⟩ else ⟨0.2, 0.4, 1⟩, 3.8, q.b.p, false)
@@ -136,6 +139,17 @@ def radar (s : World) : BaseIO Unit := do
       let ax := lerpF x0 x1 t0; let ay := lerpF y0 y1 t0; let bx := lerpF x0 x1 t1; let by' := lerpF y0 y1 t1
       let m := r - 3.0 * u
       if ax * ax + ay * ay < m * m && bx * bx + by' * by' < m * m then seg c (cx + ax) (cy + ay) (cx + bx) (cy + by') (4.6 * u) ⟨1, 0.55, 0.1⟩ 1
+  -- while they search, a fan shows where each officer looks
+  if s.heat ≥ 1.0 && !s.spot then
+    let fan := fun (p f : V3) (reach : Float) => (do
+      for k in [0:5] do
+        let a := reach * k.toFloat / 5.0; let b := reach * (k.toFloat + 1.0) / 5.0
+        let (x0, y0) := onto (p + a • f); let (x1, y1) := onto (p + b • f)
+        let m := r - 6.0 * u
+        if x0 * x0 + y0 * y0 < m * m && x1 * x1 + y1 * y1 < m * m then
+          seg c (cx + x0) (cy + y0) (cx + x1) (cy + y1) ((0.55 * (a + b)) / view * r) ⟨0.45, 0.65, 1⟩ (0.42 - 0.06 * k.toFloat) : BaseIO Unit)
+    for q in s.cars do if q.role == 3 && !q.dead then fan q.b.p q.b.fwd.flat.norm 48.0
+    for q in s.peds do if q.role == 1 && q.act != .down then fan q.p (dirY q.yaw) 36.0
   for (col, size, p, stick) in blips s do
     let (x, y) := onto p
     let l := (x * x + y * y).sqrt
@@ -203,25 +217,61 @@ def corner (s : World) : BaseIO Unit := do
       box c (x - w) (112.0 * u) w (4.0 * u) (2.0 * u) ink 0.6
       box c (x - w) (112.0 * u) (w * sat (s.seen / full)) (4.0 * u) (2.0 * u) (if s.spot then coral else sky) 1
   let y := 142.0 * u
-  if s.inCar == 0 || s.gun == 1 || s.gun == 2 then
+  let usable := s.inCar == 0 || Fight.oneHand s.gun
+  if usable then
     label c Fight.gunNames[s.gun]! x y (17.0 * u) 1 white 0.95 2
-    if s.gun > 0 && s.gun < 5 then label c (if s.freeAmmo then "FREE AMMO" else s!"{s.ammo[s.gun]!}") x (y + 21.0 * u) (17.0 * u) 0 (if s.ammo[s.gun]! == 0 && !s.freeAmmo then coral else gold) 1 2
+    if s.gun > 0 && s.gun != 5 then
+      let all := s.ammo[s.gun]!; let now := s.mag[s.gun]!
+      let rest := if s.freeAmmo then "FREE" else s!"{all - min now all}"
+      let w ← textW c rest 0 (15.0 * u)
+      if s.reload > 0.0 then
+        label c "RELOADING" x (y + 24.0 * u) (14.0 * u) 1 gold 0.95 2
+        box c (x - 92.0 * u) (y + 30.0 * u) (92.0 * u) (3.0 * u) 1 ink 0.6
+        box c (x - 92.0 * u) (y + 30.0 * u) (92.0 * u * sat (1.0 - s.reload / Fight.loadTime[s.gun]!)) (3.0 * u) 1 gold 1
+      else
+        label c rest x (y + 24.0 * u) (15.0 * u) 0 white 0.7 2
+        label c s!"{now}" (x - w - 9.0 * u) (y + 24.0 * u) (22.0 * u) 1 (if now * 4 ≤ Fight.magSize[s.gun]! then coral else gold) 1 2
+    if s.inCar == 0 then label c s!"G  GRENADES {s.nades}" x (y + 46.0 * u) (12.0 * u) 1 white 0.55 2
+  -- the list of weapons shows up for a moment after a change
+  if s.gunShow > 0.0 then
+    let al := sat (s.gunShow * 3.0)
+    for k in [0:8] do
+      let yy := y + (72.0 + 24.0 * k.toFloat) * u
+      let on := k == s.gun
+      let empty := k != 0 && k != 5 && s.ammo[k]! == 0
+      box c (x - 150.0 * u) (yy - 15.0 * u) (156.0 * u) (21.0 * u) (4.0 * u) (if on then gold else ink) ((if on then 0.95 else 0.55) * al)
+      text c s!"{k + 1}" (x - 143.0 * u) yy (13.0 * u) 1 (if on then ink else white) (0.7 * al)
+      let tw ← textW c Fight.gunNames[k]! 1 (13.0 * u)
+      text c Fight.gunNames[k]! (x - tw) yy (13.0 * u) 1 (if on then ink else if empty then coral else white) al
+  if s.heat ≥ 1.0 && !s.spot && s.inCar != 0 && s.inCar != s.known then label c "THEY DO NOT KNOW THIS CAR" x (126.0 * u) (11.0 * u) 1 mint 0.95 2
   if s.grab > 0.2 then label c "MOVE!" (c.w * 0.5) (c.h * 0.36) (34.0 * u) 1 coral 1 1
 
 def cross (s : World) : BaseIO Unit := do
   let u := c.u
   let x := c.w * 0.5; let y := c.h * 0.5
-  if s.gun > 0 && (s.aiming > 0.3 || s.cool > 0.0) && s.over ≤ 0.0 then
-    let gap := (4.0 + 90.0 * s.recoil + 6.0 * (1.0 - s.aiming)) * u
-    let l := 7.0 * u; let t := 2.0 * u
-    for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] do
-      let w := if dx != 0.0 then l else t; let h := if dx != 0.0 then t else l
-      box c (x + dx * (gap + l * 0.5) - w * 0.5) (y + dy * (gap + l * 0.5) - h * 0.5) w h 1 white 0.9
-    box c (x - t * 0.5) (y - t * 0.5) t t (t * 0.5) white 0.9
+  let col := if s.aimAt == 1 then coral else if s.aimAt == 2 then sky else white
+  if s.gun == 7 && s.zoom < 0.4 && s.inCar == 0 then
+    -- telescopic sight
+    let r := c.h * 0.42
+    ring c x y (r + 400.0 * u) (400.0 * u) 1 ⟨0, 0, 0⟩ 0.93
+    ring c x y r (2.0 * u) 1 ink 1
+    box c (x - r) (y - 0.6 * u) (2.0 * r) (1.2 * u) 0 ⟨0, 0, 0⟩ 0.8
+    box c (x - 0.6 * u) (y - r) (1.2 * u) (2.0 * r) 0 ⟨0, 0, 0⟩ 0.8
+    box c (x - 2.0 * u) (y - 2.0 * u) (4.0 * u) (4.0 * u) (2.0 * u) col 1
+  else if s.gun > 0 && s.over ≤ 0.0 && (s.inCar == 0 || Fight.oneHand s.gun) then
+    box c (x - 2.2 * u) (y - 2.2 * u) (4.4 * u) (4.4 * u) (2.2 * u) ink 0.5
+    box c (x - 1.4 * u) (y - 1.4 * u) (2.8 * u) (2.8 * u) (1.4 * u) col 0.95
+    if (s.aiming > 0.3 || s.cool > 0.0) && s.gun != 5 then
+      let gap := (4.0 + 90.0 * s.recoil + 6.0 * (1.0 - s.aiming) + (if s.gun == 3 then 12.0 else 0.0)) * u
+      let l := 7.0 * u; let t := 2.0 * u
+      for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] do
+        let w := if dx != 0.0 then l else t; let h := if dx != 0.0 then t else l
+        box c (x + dx * (gap + l * 0.5) - w * 0.5) (y + dy * (gap + l * 0.5) - h * 0.5) w h 1 col 0.9
   if s.hitmark > 0.0 then
+    let (hc, big) : V3 × Float := if s.hitKind == 2 then (coral, 1.5) else if s.hitKind == 1 then (gold, 1.2) else (white, 1.0)
     for k in [0:4] do
       let a := pi * 0.25 + k.toFloat * pi * 0.5
-      seg c (x + 7.0 * u * a.cos) (y + 7.0 * u * a.sin) (x + 14.0 * u * a.cos) (y + 14.0 * u * a.sin) (2.2 * u) coral 1
+      seg c (x + 7.0 * big * u * a.cos) (y + 7.0 * big * u * a.sin) (x + 14.0 * big * u * a.cos) (y + 14.0 * big * u * a.sin) (2.2 * big * u) hc 1
 
 /-- a text on a dark plate, for messages -/
 def plate (s : String) (cx y size : Float) (col : V3) (a : Float) : BaseIO Unit := do
@@ -371,10 +421,10 @@ def bigMap (s : World) : BaseIO Unit := do
   let (x, y) := onto s.me.p
   arrow c x y (12.0 * u) (pi - s.me.yaw) white 1
   label c "SAN LEANDREAS" (c.w * 0.5) (42.0 * u) (30.0 * u) 1 gold 1 1
-  label c "M closes the map. Gold is the story, green is a finished job, blue is paint, red is ammo." (c.w * 0.5) (c.h - 10.0 * u) (14.0 * u) 0 white 0.9 1
+  label c "M closes the map. Gold is the story, green is a finished job, blue is paint, red is ammo, small green points are tills." (c.w * 0.5) (c.h - 10.0 * u) (14.0 * u) 0 white 0.9 1
 
 def helpRows : Array (String × String) := #[("W A S D", "walk or drive"), ("MOUSE", "look around"), ("F", "get in or out of any vehicle"), ("SHIFT / SPACE", "run / jump, and in a car turbo / handbrake"), ("LEFT / RIGHT MOUSE", "shoot / aim"),
-  ("1 TO 6 OR WHEEL", "choose a weapon"), ("E", "talk, use a shop, next line"), ("TAB", "sandbox menu"), ("M", "map"), ("C / H / R", "camera / horn / radio"), ("X", "crouch"), ("COPTERM", "SPACE up, SHIFT down, W A S D fly"), ("P", "pause and show this list")]
+  ("1 TO 8 OR WHEEL", "choose a weapon"), ("R / G", "reload / throw a grenade, and R is the radio in a car"), ("E", "talk, use a shop, next line"), ("TAB", "sandbox menu"), ("M", "map"), ("C / H", "camera / horn"), ("X", "crouch"), ("COPTERM", "SPACE up, SHIFT down, W A S D fly"), ("P", "pause and show this list")]
 
 def help (s : World) : BaseIO Unit := do
   let u := c.u
@@ -386,7 +436,7 @@ def help (s : World) : BaseIO Unit := do
   label c "P goes on" (x + w - 34.0 * u) (y + 50.0 * u) (16.0 * u) 0 white 0.8 2
   for h : i in [0:helpRows.size] do
     let (a, b) := helpRows[i]
-    let yy := y + (92.0 + 26.0 * i.toFloat) * u
+    let yy := y + (90.0 + 24.5 * i.toFloat) * u
     label c a (x + 34.0 * u) yy (15.0 * u) 1 white 1 0
     label c b (x + 250.0 * u) yy (15.0 * u) 0 white 0.85 0
   let n := (List.range Story.list.size).foldl (init := 0) fun n k => if Jobs.doneBit s k then n + 1 else n

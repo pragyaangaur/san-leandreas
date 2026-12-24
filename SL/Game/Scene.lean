@@ -137,6 +137,11 @@ def build (dt : Float) : G Unit := do
     let o := j.b.p - j.off • j.b.up
     R.add st j.kind (k • q.rot ⟨1, 0, 0⟩) (k • q.rot ⟨0, 1, 0⟩) (k • q.rot ⟨0, 0, 1⟩) o (dt • j.b.v) j.col.x j.col.y j.col.z 0 0 0 0 0
   for r in w.rockets do
+    if r.fuse > 0.0 then
+      let q := (Quat.yaw (r.t * 5.0)).mul (Person.rx (r.t * 9.0))
+      R.add st 10 (0.13 • q.rot ⟨1, 0, 0⟩) (0.10 • q.rot ⟨0, 1, 0⟩) (0.13 • q.rot ⟨0, 0, 1⟩) r.p (dt • r.v) 0.12 0.16 0.10 0 0 0 0 0
+      if fractF (r.t * r.t * 3.0) < 0.4 then glow st r.p 0.16 ⟨1, 0.1, 0.05⟩ 2.5
+      continue
     let q := Quat.yaw (yawOf r.v)
     R.add st Props.tube.toUInt32 (0.6 • q.rot ⟨1, 0, 0⟩) (0.6 • V3.up) (0.6 • q.rot ⟨0, 0, 1⟩) r.p (dt • r.v) 1 1 1 0 0 0 1 0
     R.lamp st r.p 14 ⟨30, 14, 4⟩ V3.zero (-1)

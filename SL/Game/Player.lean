@@ -218,6 +218,8 @@ def eject (c : Car) : G Unit := do
     let y ← Map.floorY p.x p.z (p.y + 0.5)
     let p : V3 := ⟨p.x, y, p.z⟩
     let q := if c.role == 3 then Person.cop id p 0 1 else { Person.make (id * 11).toUInt32 id p 0 with act := .down, fall := 0.6, hp := 60, goal := p }
+    -- one owner in four wants the car back
+    let q := if c.role == 1 && id % 4 == 0 && (← get).job == 0 then { q with role := 2, gun := 0, robbed := false, hp := 70 } else q
     modify fun s => { s with peds := s.peds.push q }
 
 def getIn (i : Nat) : G Unit := do
@@ -249,16 +251,53 @@ def getOut : G Unit := do
 def shooting (i : Input) (dt : Float) : G Unit := do
   let s ← get
   let mut s := { s with cool := fmax 0.0 (s.cool - dt), recoil := damp s.recoil 0.0 7.0 dt, hitmark := fmax 0.0 (s.hitmark - dt) }
-  for k in [0:6] do if ← i.hit (49 + k.toUInt32) then s := { s with gun := k }
-  if i.wheel != 0.0 then s := { s with gun := (s.gun + (if i.wheel > 0.0 then 1 else 5)) % 6 }
+  let old := s.gun
+  for k in [0:8] do if ← i.hit (49 + k.toUInt32) then s := { s with gun := k, gunShow := 2.0 }
+  if i.wheel != 0.0 then s := { s with gun := (s.gun + (if i.wheel > 0.0 then 1 else 7)) % 8, gunShow := 2.0 }
+  s := { s with gunShow := s.gunShow - dt }
+  if s.gun != old then s := { s with reload := 0.0 }
+  -- change the magazine
+  let full := min magSize[s.gun]! s.ammo[s.gun]!
+  if s.reload > 0.0 then
+    let left := s.reload - dt
+    s := { s with reload := fmax 0.0 left }
+    if left ≤ 0.0 then s := { s with mag := s.mag.set! s.gun full }
+  else if s.mag[s.gun]! < full && s.cool ≤ 0.0 && (s.mag[s.gun]! == 0 || (← i.hit 82) && s.inCar == 0) then
+    s := { s with reload := loadTime[s.gun]! }
+    set s
+    sound 5 0.35
+    s ← get
+  s := { s with me := { s.me with load := if s.reload > 0.0 then sat (1.0 - s.reload / loadTime[s.gun]!) else 0.0 } }
   set s
   let f := -s.v.back
   let trigger := i.btn &&& 1 != 0
-  let auto := s.gun == 2 || s.gun == 5
+  let auto := s.gun == 2 || s.gun == 5 || s.gun == 6
   let press := i.clicked &&& 1 != 0 || (trigger && auto)
   let me := s.me
   if me.act == .down || s.over > 0.0 || me.swim then return
   let inCar := s.inCar != 0
+  -- what is in the middle of the picture? A citizen who looks into a gun raises the hands.
+  if s.gun != 0 && s.gun != 5 && s.aiming > 0.4 then
+    let (t, h) ← trace (s.ceye + (if inCar then 0.0 else 1.0 : Float) • f) f 120 s.inCar true
+    let mut a := 0
+    if let .ped j := h then
+      let q := s.peds[j]!
+      a := if q.role == 1 || q.role == 2 then 1 else if q.role == 0 then 2 else 0
+      if q.role == 0 && t < 13.0 && !inCar && !q.robbed && q.act != .down && q.act != .sit then
+        -- some people run instead
+        if q.id % 5 != 0 || q.act == .phone then
+          modify fun s => { s with peds := s.peds.set! j { q with act := .hands, t := 0.0, held := if q.act == .hands then q.held + dt else 0.0 } }
+        else if q.act != .flee then modify fun s => { s with peds := s.peds.set! j { q with act := .flee, t := 0.0, goal := me.p } }
+    if let .car j := h then a := if s.cars[j]!.role == 3 then 1 else 0
+    modify fun s => { s with aimAt := a }
+  else modify fun s => { s with aimAt := 0 }
+  -- grenades fly in an arc
+  if (← i.hit 71) && !inCar && (s.nades > 0 || s.freeAmmo) && s.cool ≤ 0.0 then
+    let d := (f + ⟨0, 0.28, 0⟩).norm
+    sound 7 0.3
+    modify fun s => { s with nades := if s.freeAmmo then s.nades else s.nades - 1, cool := 0.6, me := { s.me with punch := 0.02, yaw := s.cyaw }, shotT := s.time,
+                             rockets := s.rockets.push { p := me.p + ⟨0, 1.6, 0⟩ + (0.7 : Float) • f, v := (17.0 : Float) • d + (0.6 : Float) • me.v, fuse := 2.4 } }
+    return
   if s.gun == 5 && !inCar then
     -- the lever pulls things to a point in front of the player and throws them
     let hold := me.p + ⟨0, 1.7, 0⟩ + (4.8 : Float) • f
@@ -303,26 +342,28 @@ def shooting (i : Input) (dt : Float) : G Unit := do
     sound 11 0.5
     modify fun s => { s with cool := 0.3 }
     return
-  if inCar && s.gun ≥ 3 then return
+  if inCar && !oneHand s.gun || s.reload > 0.0 || s.mag[s.gun]! == 0 then return
   let (dmg, wait, spread, n, range) := guns[s.gun]!
-  modify fun s => { s with cool := wait, ammo := if s.freeAmmo then s.ammo else s.ammo.set! s.gun (s.ammo[s.gun]! - 1), recoil := s.recoil + (if s.gun == 3 || s.gun == 4 then 0.05 else 0.012),
-                           shake := fmin 1.0 (s.shake + (if s.gun == 2 then 0.03 else 0.07)), me := { s.me with yaw := if inCar then s.me.yaw else s.cyaw }, aiming := fmax s.aiming 0.6 }
+  modify fun s => { s with cool := wait, ammo := if s.freeAmmo then s.ammo else s.ammo.set! s.gun (s.ammo[s.gun]! - 1), mag := s.mag.set! s.gun (s.mag[s.gun]! - 1), recoil := fmin 0.16 (s.recoil + kick[s.gun]! * (if s.me.crouch > 0.5 then 0.7 else 1.0)),
+                           shake := fmin 1.0 (s.shake + (if s.gun == 2 || s.gun == 6 then 0.03 else if s.gun == 7 then 0.16 else 0.07)), me := { s.me with yaw := if inCar then s.me.yaw else s.cyaw }, aiming := fmax s.aiming 0.6 }
   -- aim from the camera, then shoot from the hand towards that point
   let muzzle := if inCar then me.p + ⟨0, 0.9, 0⟩ + (1.2 : Float) • f else me.p + ⟨0, 1.45, 0⟩ + (0.75 : Float) • f + (-0.18 : Float) • (V3.up.cross f)
   let start := s.ceye + ((muzzle - s.ceye).dot f) • f
   let (t, _) ← trace start f range s.inCar true
   let d := (start + t • f - muzzle).norm
+  -- the empty case flies out to the right
+  puff { p := muzzle - (0.45 : Float) • d, v := (2.2 : Float) • (d.cross V3.up) + ⟨0, 2.0, 0⟩, life := 0.55, r0 := 0.022, r1 := 0.018, c := ⟨2.4, 1.5, 0.4⟩, kind := 1, grav := 9 }
   puff { p := muzzle + 0.25 • d, v := V3.zero, life := 0.05, r0 := 0.4, r1 := 0.25, c := ⟨10, 6.5, 2.6⟩, kind := 1 }
   if s.gun == 4 then
     sound 0 1.0
     modify fun s => { s with rockets := s.rockets.push { p := muzzle, v := (34.0 : Float) • d } }
   else
-    sound 0 (if s.gun == 3 then 1.0 else 0.8)
-    let aimK := if s.aiming > 0.7 then 0.5 else 1.5
+    sound 0 (if s.gun == 3 || s.gun == 7 then 1.0 else if s.gun == 6 then 0.55 else 0.8)
+    let aimK := (if s.aiming > 0.7 then 0.5 else 1.5) * (if s.me.crouch > 0.5 then 0.7 else 1.0) * (1.0 + 0.10 * (if inCar then 0.0 else s.me.spd))
     for _ in [0:n] do
       let e := d + (spread * aimK) • (⟨← randR (-1) 1, ← randR (-1) 1, ← randR (-1) 1⟩ : V3)
       bullet muzzle e.norm dmg range s.inCar true muzzle
-  scare me.p 38.0
+  scare me.p (if s.gun == 7 then 70.0 else 45.0)
   modify fun s => { s with shotT := s.time }
   if s.heat < 1.0 then crime 0.08 1.4
 
@@ -448,12 +489,13 @@ def camera (i : Input) (dt : Float) : G Unit := do
   let s ← get
   let mut s := s
   let k := 0.0021 * s.zoom
-  let moved := i.mdx.abs + i.mdy.abs > 0.4
+  -- in a vehicle a hand that only rests on the mouse must not stop the camera from following
+  let moved := i.mdx.abs + i.mdy.abs > (if s.inCar != 0 then 3.0 else 0.4)
   s := { s with cyaw := wrapA (s.cyaw - i.mdx * k), cpitch := clampF (s.cpitch - i.mdy * k) (-1.25) 1.15, idle := if moved then 0.0 else s.idle + dt }
   if ← i.hit 67 then s := { s with camMode := (s.camMode + 1) % 3 }
   let ci := s.carIdx s.inCar
   let aimHeld := i.btn &&& 4 != 0 && s.over ≤ 0.0
-  s := { s with aiming := approach s.aiming (if aimHeld then 1.0 else 0.0) (dt * (if aimHeld then 7.0 else 3.0)), zoom := damp s.zoom (if aimHeld then 0.62 else 1.0) 10.0 dt }
+  s := { s with aiming := approach s.aiming (if aimHeld then 1.0 else 0.0) (dt * (if aimHeld then 7.0 else 3.0)), zoom := damp s.zoom (if aimHeld then (if s.gun == 7 && s.inCar == 0 then 0.2 else 0.62) else 1.0) 10.0 dt }
   let mut pivot := s.me.p + ⟨0, 1.56 - 0.4 * s.me.crouch, 0⟩
   let mut dist := #[3.3, 4.8, 2.4][s.camMode]!
   let mut sideO := lerpF 0.32 0.62 s.aiming
@@ -463,8 +505,14 @@ def camera (i : Input) (dt : Float) : G Unit := do
     let v := c.b.v.len
     let fw := c.b.fwd
     let h := if v > 3.0 && c.shape != 8 then yawOf ((0.55 : Float) • fw + (0.45 / v) • (if c.b.v.dot fw < -1.0 then -1.0 • c.b.v else c.b.v)) else yawOf fw
-    if s.idle > 1.0 && !aimHeld then
-      s := { s with cyaw := dampA s.cyaw h (2.2 + v * 0.05) dt, cpitch := damp s.cpitch (if c.shape == 8 then -0.22 else -0.15) 1.8 dt }
+    -- the view turns together with the car, and then it slides back behind it
+    let yawNow := yawOf fw
+    let turn := wrapA (yawNow - s.carYaw)
+    if !aimHeld && c.b.up.y > 0.4 && turn.abs < 0.3 && s.idle < 8.9 then s := { s with cyaw := wrapA (s.cyaw + 0.72 * turn) }
+    s := { s with carYaw := yawNow }
+    if !aimHeld then
+      let ease := smoothF 0.4 1.6 s.idle
+      s := { s with cyaw := dampA s.cyaw h ((2.4 + v * 0.05) * ease) dt, cpitch := damp s.cpitch (if c.shape == 8 then -0.22 else -0.15) (1.8 * ease) dt }
     pivot := c.b.p + ⟨0, if c.shape == 8 then 1.2 else 0.95, 0⟩
     let big := if c.shape == 8 then 11.0 else c.b.h.z * 2.0 + 1.35
     dist := #[big, big + 4.0, 0.0][s.camMode]! + v * 0.018
@@ -498,13 +546,23 @@ def camera (i : Input) (dt : Float) : G Unit := do
   s := { s with cdist := damp s.cdist lift 6.0 dt }
   eye := eye + ⟨0, s.cdist, 0⟩
   set { s with ceye := eye, shake := fmax 0.0 (s.shake - dt * 1.5),
-               v := { s.v with eye, right := r, up := u, back, fov := damp s.v.fov (fov * lerpF 1.0 0.62 (1.0 - (s.zoom - 0.62) / 0.38 |> sat)) 9.0 dt, player := s.me.p } }
+               v := { s.v with eye, right := r, up := u, back, fov := damp s.v.fov (fov * s.zoom) 9.0 dt, player := s.me.p } }
 
 /-- rockets, puffs, tracers, debris -/
 def effects (dt : Float) : G Unit := do
   let s ← get
   let mut left := #[]
   for r in s.rockets do
+    if r.fuse > 0.0 then
+      let v := r.v + ⟨0, -9.81 * s.grav * dt, 0⟩
+      let l := v.len * dt
+      let (t, _) ← trace r.p v.norm (l + 0.12) 0 true
+      let g ← Map.floorY r.p.x r.p.z (r.p.y + 0.3)
+      let v := if t < l + 0.1 then (-0.32 : Float) • v else if r.p.y < g + 0.12 && v.y < 0.0 then (⟨v.x * 0.55, -0.38 * v.y, v.z * 0.55⟩ : V3) else v
+      let q := r.p + dt • v
+      if r.t > r.fuse then explode (r.p + ⟨0, 0.2, 0⟩) 0.9 true
+      else left := left.push { r with p := ⟨q.x, fmax q.y (g + 0.08), q.z⟩, v, t := r.t + dt }
+      continue
     let stepL := r.v.len * dt
     let d := r.v.norm
     let (t, _) ← trace r.p d (stepL + 0.3) (if r.t < 0.3 then s.inCar else 0) true
@@ -517,6 +575,17 @@ def effects (dt : Float) : G Unit := do
     tracers := (s.tracers.map fun t => { t with t := t.t + dt }).filter (·.t < 0.09),
     puffs := (s.puffs.map fun p => { p with t := p.t + dt, p := p.p + dt • p.v, v := ⟨p.v.x * (1.0 - 1.1 * dt), p.v.y - p.grav * dt, p.v.z * (1.0 - 1.1 * dt)⟩ }).filter fun p => p.t < p.life }
   barrels
+  -- money and weapons on the ground
+  let s ← get
+  let near := fun (d : Drop) => s.inCar == 0 && s.over ≤ 0.0 && d.p.dist s.me.p < 1.5
+  for d in s.drops do
+    if near d then
+      sound 3 0.45
+      if d.kind == 0 then modify fun s => { s with cash := s.cash + d.n, cashShow := 3.0 }
+      else
+        modify fun s => { s with ammo := s.ammo.modify d.kind (· + d.n) }
+        say s!"{gunNames[d.kind]!}: +{d.n} bullets" 2
+  modify fun s => { s with drops := (s.drops.filter fun d => !near d && d.t < 70.0).map fun d => { d with t := d.t + dt } }
   for i in [0:(← get).junk.size] do
     let s ← get
     let j := s.junk[i]!
