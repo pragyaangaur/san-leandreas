@@ -1,5 +1,77 @@
 # San Leandreas
 
-An open-world driving and crime sandbox whose game, physics, city, shaders and WebAssembly compiler are all written in Lean 4.
+An open-world driving and crime sandbox that runs in the browser, with its game, physics, city, shaders and WebAssembly compiler all written in Lean 4.
 
-This repository has just been started again from an empty folder. The old code is gone and nothing from it is reused.
+![The title screen, with the camera flying over the city towards the hills](docs/title.jpg)
+
+Lean is a proof assistant, and it is also a normal programming language that compiles to C. This project takes the second half of that sentence seriously. It reads the intermediate code that Lean produces and turns it into WebAssembly directly, so no C compiler and no Emscripten are involved. The city, the cars, the people, the textures, the music and the sound effects are all computed by Lean code when the page loads or while you play, and there is not a single model, image or audio file in the repository.
+
+The streets are full of jokes about theorem proving. When you die the screen says `This declaration uses 'sorry'`.
+
+## What you can do
+
+The map is a city of 13 by 9 blocks between a beach and a range of hills, about 1.6 km wide. It has a downtown, a park, a harbour, a pier, suburbs and a mountain road with an observatory.
+
+- **Drive** eight kinds of road vehicle and fly a helicopter. Each wheel has its own suspension and grip, so cars slide, roll over, dent, smoke and explode.
+- **Walk, climb, swim and fight.** There are four guns, a lever and your fists.
+- **Get chased.** Five levels of police attention bring patrol cars, road units and a helicopter. Officers arrest you at low levels and shoot at high ones.
+- **Do nine jobs**, from a parcel delivery to a street race, a car theft, a taxi shift, a gang fight and a flight through rings. The last job opens when the others are done.
+- **Break things.** Lamps, signals, hydrants and bins come loose when you hit them. The sandbox menu spawns vehicles, ramps, walls of crates and pyramids of barrels, and it changes the weather, the hour, gravity and the speed of time.
+- **Collect** 30 gems, visit paint and weapon shops, and listen to three radio stations that are composed as they play.
+
+![Driving down the Omega Strip in the late afternoon](docs/strip.jpg)
+
+![Downtown Mathlib at night](docs/downtown.jpg)
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| W A S D, mouse | Walk or drive, look around |
+| F | Get in or out of a vehicle |
+| Shift | Run, or go up in the helicopter |
+| Space | Jump and climb, or pull the handbrake |
+| Left and right mouse button | Shoot and aim |
+| 1 to 6, mouse wheel | Choose a weapon |
+| E | Start a job or use a shop |
+| Tab | Sandbox menu, which also holds the volume and the picture size |
+| M, P | Map, and pause with the full list of controls |
+| C, H, R, X | Camera, horn, radio, crouch |
+
+## Run it
+
+You need [elan](https://github.com/leanprover/elan), Python 3 for a local web server, and a browser with WebGL 2. `wasm-opt` from Binaryen is optional and makes the game faster.
+
+```bash
+scripts/build.sh
+python3 -m http.server 8423 -d web
+```
+
+Then open `http://localhost:8423`. The project does not depend on Mathlib or on any other Lean package.
+
+## How it works
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Compiler | `Wasm/`, `Wasmc.lean` | Walks Lean's IR from the exported functions and writes a wasm module. The runtime that allocates objects and counts references is Lean code too, and it is compiled by the same compiler. |
+| Shader language | `SL/Engine/Shade.lean` | A typed language inside Lean. The type checker rejects a wrong shader, and the GLSL text is produced at compile time. |
+| Renderer | `SL/Render.lean`, `SL/Shaders/` | Deferred shading with four shadow cascades, ambient occlusion, volumetric clouds, light shafts, reflections, an ocean, temporal antialiasing and bloom. |
+| World | `SL/World/` | Builds the terrain, streets, buildings, trees, vehicles and people from numbers. |
+| Game | `SL/Game/` | Physics, traffic, police, combat, jobs, menus and sound synthesis. |
+| Host | `web/host.js` | About 150 lines of JavaScript that pass WebGL, input, sound and storage calls to the browser. |
+
+More detail is in [docs/how-it-works.md](docs/how-it-works.md).
+
+![Rain on the Omega Strip at dusk](docs/rain.jpg)
+
+## Limits
+
+This is a small project beside a commercial open-world game, and it does not match one. The people are simple, their faces are plain, and there is no voice acting or written story. The list below says what is known to be missing or untested.
+
+- All nine jobs were completed from start to finish by a test script that moves the player from target to target with damage repaired. Nobody has yet played every job by hand, so their difficulty is not balanced.
+- The game was measured on one machine, an Apple silicon laptop, in one Chromium browser. It ran at 120 frames per second in a 1280 by 800 window, with the automatic picture size at 75 percent. Weaker graphics hardware, Firefox and Safari are untested.
+- Gamepad support is written and has never been tried with a real gamepad. Touch screens are not supported.
+- The sound was checked by measuring its samples for clipping and errors, and nobody has tuned it by ear.
+- Nothing about the game is proved. Lean is used here as a programming language, and the compiler and its runtime have tests and no correctness proof.
+- Natural numbers are limited to 31 bits in the compiled code. Arithmetic beyond that stops the program.
+- The browser draws the letters of the interface from the fonts on your computer, so the text looks a little different on each system.
