@@ -12,6 +12,8 @@ Each declaration becomes one WebAssembly import. The page in `web/host.js` answe
 
 namespace Root
 @[extern "ax_raw_alloc"] opaque rawAlloc (n : UInt32) : BaseIO UInt32
+/-- byte `i` of a string, without a bounds check -/
+@[extern "ax_str_byte"] opaque strByte (s : @& String) (i : UInt32) : BaseIO UInt32
 end Root
 
 namespace GL

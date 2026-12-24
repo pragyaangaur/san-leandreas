@@ -6,7 +6,7 @@ Vertices go straight into linear memory in the layout that the surface shader re
 -/
 open Mem
 
-/-- Engine variables at fixed addresses below the free lists of the allocator. -/
+/-! Engine variables live at fixed addresses below the free lists of the allocator. -/
 namespace Cell
 def vBase : UInt32 := 80
 def vCount : UInt32 := 84
@@ -217,8 +217,8 @@ def ball (c s : V3) (n : Nat) (col mat : UInt32) : BaseIO Unit := do
 def text (adv : UInt32) (s : String) (o r u : V3) (h : Float) (face col mat : UInt32) : BaseIO Unit := do
   let mut x := 0.0
   let sc := h * 1.4
-  for ch in s.toList do
-    let c := ch.toNat.toUInt32
+  for i in [0:s.utf8ByteSize] do
+    let c ← Root.strByte s i.toUInt32
     let k := (if c ≥ 32 && c < 128 then c - 32 else 31) + face * 96
     let w ← loadF32 (adv + k * 4)
     if c != 32 then
@@ -236,8 +236,8 @@ def text (adv : UInt32) (s : String) (o r u : V3) (h : Float) (face col mat : UI
     x := x + w
 def textW (adv : UInt32) (s : String) (h : Float) (face : UInt32) : BaseIO Float := do
   let mut x := 0.0
-  for ch in s.toList do
-    let c := ch.toNat.toUInt32
+  for i in [0:s.utf8ByteSize] do
+    let c ← Root.strByte s i.toUInt32
     x := x + (← loadF32 (adv + ((if c ≥ 32 && c < 128 then c - 32 else 31) + face * 96) * 4))
   return x * h * 1.4
 
