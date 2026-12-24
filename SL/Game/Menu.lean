@@ -22,7 +22,7 @@ def act (k : Nat) (d : Float) : G Unit := do
       let y ← Map.floorY p.x p.z (p.y + 2.0)
       let p : V3 := ⟨p.x, y, p.z⟩
       match s.carIdx s.inCar with
-      | some i => modify fun s => { s with fade := 0.8, me := { s.me with p }, cars := s.cars.modify i fun c => { c with b := { c.b with p := p + ⟨0, 1.6, 0⟩, v := V3.zero, w := V3.zero, q := Quat.yaw (yawOf c.b.fwd) } } }
+      | some i => modify fun s => { s with airT := 0, fade := 0.8, me := { s.me with p }, cars := s.cars.modify i fun c => { c with b := { c.b with p := p + ⟨0, 1.6, 0⟩, v := V3.zero, w := V3.zero, q := Quat.yaw (yawOf c.b.fwd) } } }
       | none => modify fun s => { s with fade := 0.8, me := { s.me with p, v := V3.zero } }
   | 3 =>
       let i := step Jobs.weathers.size s.opt[3]! d

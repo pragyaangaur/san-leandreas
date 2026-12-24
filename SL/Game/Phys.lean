@@ -162,7 +162,9 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
     b := { b with w := (1.0 - 0.5 * dt) • b.w }
     if c.role == 2 then
       -- the driver can trim the car in the air
-      b := { b with w := b.w + (dt * 2.6 * gas) * l + (dt * -2.2 * c.d.steer) * f }
+      b := { b with w := b.w + (dt * 0.7 * gas) * l + (dt * -1.6 * c.d.steer) * f }
+      -- a gentle pull towards level flight makes jumps land on their wheels
+      if u.y > -0.2 then b := { b with w := (1.0 - 1.2 * dt) • b.w + (dt * 4.5) • u.cross V3.up }
   let wl := b.w.len
   if wl > 7.0 then b := { b with w := (7.0 / wl) • b.w }
   b := { b with p := b.p + dt * b.v, q := b.q.integrate b.w dt }

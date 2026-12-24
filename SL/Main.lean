@@ -33,7 +33,7 @@ def move (x z yaw : Float) : BaseIO Unit := do
   let y ← Map.floorY x z 400
   let p : V3 := ⟨x, y, z⟩
   let cars := g.cars.map fun c => if c.id == g.inCar && g.inCar != 0 then { c with b := { c.b with p := p + ⟨0, if c.shape == 8 then 1.5 else 0.55, 0⟩, v := V3.zero, w := V3.zero, q := Quat.yaw yaw } } else c
-  rootPut { g with cars, me := { g.me with p, v := V3.zero }, cyaw := yaw }
+  rootPut { g with airT := 0, cars, me := { g.me with p, v := V3.zero }, cyaw := yaw }
 def job (k : UInt32) : BaseIO Unit := do
   let ((), g) ← (Jobs.begin' k.toNat).run (← rootTake 0)
   rootPut g

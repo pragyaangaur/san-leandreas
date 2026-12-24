@@ -392,13 +392,17 @@ def driving (i : Input) (dt : Float) : G Unit := do
   let some k := s.carIdx s.inCar | modify fun s => { s with inCar := 0, me := { s.me with act := .idle } }
   let c := s.cars[k]!
   let hand := (← i.key 32) || (← Input.fl i.ptr 15) > 0.5
-  let c := if c.shape == 8 then
+  let c : Car := if c.shape == 8 then
       -- W and S tilt, A and D turn, space climbs and shift sinks
       let up := if hand then 1.0 else 0.0
       let dn := if i.btn &&& 0 != 0 then 1.0 else 0.0
       { c with d := { gas := up - dn, steer := -i.sx }, aim := ⟨i.sx * 0.45, 0, i.sy⟩ }
     else { c with d := { gas := i.gas - i.brake, steer := -i.sx, hand } }
-  let c := if c.shape == 8 && (← i.key 16) then { c with d := { c.d with gas := -1.0 } } else c
+  let c : Car := if c.shape == 8 && (← i.key 16) then { c with d := { c.d with gas := -1.0 } } else c
+  -- a car that lies on its roof is put back on its wheels after a moment
+  let c : Car := if c.shape != 8 && !c.dead && c.b.up.y < 0.35 && c.b.v.len < 2.5 then
+      if c.stuck > 1.4 then { c with stuck := 0.0, b := { c.b with p := c.b.p + ⟨0, 0.7, 0⟩, q := Quat.yaw (yawOf c.b.fwd), v := V3.zero, w := V3.zero } } else { c with stuck := c.stuck + dt }
+    else { c with stuck := 0.0 }
   if ← i.hit 72 then
     sound 8 0.9
     scare c.b.p 10.0
