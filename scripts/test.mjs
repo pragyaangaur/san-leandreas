@@ -1,0 +1,14 @@
+import fs from 'fs';
+let mem;
+const str = p => { const dv = new DataView(mem.buffer); const n = dv.getUint32(p + 8, true) - 1; return new TextDecoder().decode(new Uint8Array(mem.buffer, p + 20, n)); };
+const { instance } = await WebAssembly.instantiate(fs.readFileSync(process.argv[2]), { js: { log: p => console.log(str(p)), sin: Math.sin, logf: x => console.log(x) } });
+mem = instance.exports.memory;
+instance.exports.constants();
+const live = () => new DataView(mem.buffer).getUint32(64, true);
+console.log(instance.exports.test(6));
+for (let i = 0; i < 3; i++) instance.exports.test(6);
+const a = live();
+const log = console.log; console.log = () => {};
+for (let i = 0; i < 2000; i++) instance.exports.test(6);
+console.log = log;
+console.log('heap growth over 2000 runs:', live() - a);

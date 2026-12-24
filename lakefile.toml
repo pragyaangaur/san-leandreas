@@ -1,0 +1,17 @@
+name = "axiombay"
+version = "0.1.0"
+defaultTargets = ["Wasm", "Axiom", "wasmc"]
+
+[[lean_lib]]
+name = "Wasm"
+
+[[lean_lib]]
+name = "Axiom"
+
+[[lean_exe]]
+name = "wasmc"
+root = "Wasmc"
+supportInterpreter = true
+
+[[lean_lib]]
+name = "Test"
