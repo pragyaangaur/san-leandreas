@@ -83,8 +83,10 @@ end Quat
   let n := (n ^^^ (n >>> 15)) * 0x846ca68b
   n ^^^ (n >>> 16)
 @[inline] def hash2 (a b : UInt32) : UInt32 := hashU (a * 0x9E3779B1 + hashU (b + 0x85EBCA77))
+-- 2^-32. It has a name because its digits do not fit in a small number, and the compiler may otherwise pass them around at run time.
+@[noinline] def tiny : Float := 2.3283064365386963e-10
 /-- random number in [0, 1) from two integers -/
-@[inline] def rnd (a b : UInt32) : Float := (hash2 a b).toFloat * 2.3283064365386963e-10
+@[inline] def rnd (a b : UInt32) : Float := (hash2 a b).toFloat * tiny
 @[inline] def rndR (a b : UInt32) (lo hi : Float) : Float := lo + (hi - lo) * rnd a b
 @[inline] def rndI (a b n : UInt32) : UInt32 := (rnd a b * n.toFloat).toUInt32
 

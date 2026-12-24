@@ -26,7 +26,7 @@ def addJunk (kind : UInt32) (p : V3) (yaw scale : Float) (v w col : V3) (keep : 
   let h := scale • h
   let b : Body := { p := if centred then p else p + ⟨0, h.y, 0⟩, q := Quat.yaw yaw, v, w, h, m := m }
   modify fun s =>
-    let js := if s.junk.size ≥ 90 then (match s.junk.findIdx? (!·.keep) with | some i => s.junk.eraseIdx! i | none => s.junk) else s.junk
+    let js := if s.junk.size ≥ 90 then (match s.junk.findIdx? (!·.keep) with | some i => s.junk.eraseIdxIfInBounds i | none => s.junk) else s.junk
     { s with junk := js.push { kind, b, scale, col, keep, off := if centred then 0.0 else h.y } }
 
 /-- hurt a person; `mine` marks harm done by the player -/
@@ -114,7 +114,7 @@ partial def barrels : G Unit := do
   | none => return
   | some i =>
     let j := (← get).junk[i]!
-    modify fun s => { s with junk := s.junk.eraseIdx! i }
+    modify fun s => { s with junk := s.junk.eraseIdxIfInBounds i }
     explode j.b.p 0.9 true
     barrels
 end

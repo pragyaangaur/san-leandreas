@@ -457,6 +457,10 @@ partial def emitBody : FnBody → F (Array I)
   | .jmp j ys => do
     let ls := (← get).jps.getD j.idx #[]
     let vs ← ys.mapM getArg
+    -- a number that does not fit would only fail at run time here, so it is reported now
+    if vs.any (· matches .unreach) then
+      let me := (← read).self
+      modifyThe St fun s => { s with missing := s.missing.push ("(big number in a join point)", me) }
     return vs ++ (ls.reverse.map .lset) ++ #[.br (j.idx + 10)]
   | .unreachable => return #[.unreach]
 
