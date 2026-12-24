@@ -60,7 +60,8 @@ def spawnDriver (shape : Nat) (p : V3) (yaw : Float) (role : Nat) (hp : Float) (
 def openScene (who : Nat) (p : V3) (lines : Array (Nat × String)) : G Unit := do
   let s ← get
   let y ← floorY p.x p.z (p.y + 2.5)
-  let p : V3 := ⟨p.x, y, p.z⟩
+  let o ← pushOut p.x p.z 0.5 (y + 0.4) (y + 1.6)
+  let p : V3 := if o.y > 0.5 then ⟨o.x, y, o.z⟩ else ⟨p.x, y, p.z⟩
   let e := (s.me.p - p).flat
   let d := if e.len < 0.3 then (⟨0, 0, 1⟩ : V3) else e.norm
   let q := p + (1.45 : Float) • d
@@ -514,6 +515,11 @@ def film : G Unit := do
   let speaker := match s.lines[0]? with | some (w, _) => w | none => 0
   let a := s.me.p; let b := npc
   let side := (b - a).flat.norm.cross V3.up
+  -- the camera stands on the side with more room
+  let mid := (0.5 : Float) • (a + b) + (⟨0, 1.4, 0⟩ : V3)
+  let room ← Map.rayBoxes mid side 4.0
+  let other ← Map.rayBoxes mid (-side) 4.0
+  let side := if room < 3.6 && other > room then -side else side
   let first := match current s with | some (_, .talk _ _ ls) => s.lines.size == ls.size | _ => false
   let push := 0.03 * fmin s.lineT 6.0
   let up1 := fun (p : V3) (h : Float) => p + (⟨0, h, 0⟩ : V3)

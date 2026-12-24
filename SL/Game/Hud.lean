@@ -244,7 +244,9 @@ def task (s : World) : BaseIO Unit := do
       | some k =>
         let j := Story.list[k]!
         ("NEXT IN THE STORY", s!"{k + 1} / {Story.list.size}", s!"Go to {people[j.who]!.name}: {j.brief}",
-          if j.at'.distF s.me.p < 8.0 then (if s.inCar != 0 then "Stop and press E" else "Press E to talk") else if s.inCar == 0 then "Get in a car with F and follow the gold diamond" else "Follow the gold arrows on the road")
+          if s.heat ≥ 1.0 then (if s.spot then "First lose the police: turn corners until they cannot see you" else s!"Hidden. Stay out of sight for {s.seen.ceil.toUInt32} more seconds")
+          else if s.inCar == 0 && j.at'.distF s.me.p ≥ 8.0 && j.at'.distF s.me.p < 60.0 then "Walk to the gold diamond"
+          else if j.at'.distF s.me.p < 8.0 then (if s.inCar != 0 then "Stop and press E" else "Press E to talk") else if s.inCar == 0 then "Get in a car with F and follow the gold diamond" else "Follow the gold arrows on the road")
       | none => ("SAN LEANDREAS", "", "", "")
   if main == "" then return
   let tw := w - 2.0 * pad

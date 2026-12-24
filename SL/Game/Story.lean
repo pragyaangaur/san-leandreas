@@ -64,7 +64,7 @@ def list : Array Job := #[
       .say 7 "Downtown. And quickly. I must hide a car before my employer counts them.",
       .go (X 8 3 5 50) 7 "Take the bookkeeper downtown" 75 true,
       .say 1 "He hides a car at the towers? Omar will love this."] },
-  { name := "ESCAPE ANALYSIS", who := 2, act := 0, brief := "Steal a car and lose the police", at' := X 4 2 12 (-40), pay := 1500, steps := #[
+  { name := "ESCAPE ANALYSIS", who := 2, act := 0, brief := "Steal a car and lose the police", at' := X 4 2 8.6 (-40), pay := 1500, steps := #[
       .talk 2 none #[(2, "I fix cars. Sometimes I fix who owns them."), (0, "Vera says there is an Infinita at the towers."),
         (2, "With Choice's ledger in the glove box. Bring me the car."), (2, "The alarm will call the police. Break their line of sight, turn corners and stay hidden until they give up.")],
       .take (X 8 3 5.2 45) 0 1 "Take the Infinita GT",

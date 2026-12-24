@@ -510,18 +510,17 @@ def surfFS (k : Kind) : Sh Unit := do
       skin ≔ 1.0 - hair
       shirt ≔ (0 : E .f)
     iff (bone <. 2.5 &&. (L.y >. 1.42 &&. (L.y <. 1.52 &&. (hair <. 0.5 &&. (gear <. 0.5))))) do
-      let c ← v <| smooth (-0.002) 0.002 (1.497 + ax * 0.10 - smooth 0.0 0.06 L.z * 0.030 - L.y)
+      let c ← v <| smooth (-0.002) 0.002 (1.508 + ax * 0.10 - smooth 0.0 0.06 L.z * 0.030 - L.y)
       shirt ≔ c
       skin ≔ 1.0 - c
     iff ((is' 1 ||. is' 2) &&. (L.y <. 1.06 &&. (L.y >. 0.80 &&. (ax <. 0.215)))) do
       shirt ≔ smooth (-0.0015) 0.0015 (L.y - 0.945)
       pants ≔ 1.0 - shirt
-    iff ((is' 0 ||. (is' 8 ||. (is' 1 ||. is' 9))) &&. ((abs (bone - 3.0) <. 0.5 ||. (abs (bone - 5.0) <. 0.5)) &&. (ax >. 0.15))) do
+    iff ((is' 0 ||. (is' 8 ||. (is' 1 ||. is' 9))) &&. (bone >. 2.5 &&. (bone <. 6.5 &&. (L.y >. 0.95 &&. (ax >. 0.15))))) do
       shirt ≔ smooth (-0.0015) 0.0015 (L.y - 1.238)
       skin ≔ 1.0 - shirt
-    iff ((is' 0 ||. (is' 8 ||. is' 10)) &&. ((abs (bone - 4.0) <. 0.5 ||. (abs (bone - 6.0) <. 0.5)) &&. (L.y <. 0.95))) do
-      let c ← v <| sel (is' 10) (1 : E .f) (smooth (-0.0015) 0.0015 (L.y - 0.902))
-      shirt ≔ c * sel (vMat.w >. 300.0) 0 1
+    iff (is' 10 &&. (L.y <. 0.95 &&. (ax >. 0.18))) do
+      shirt ≔ smooth (-0.0015) 0.0015 (L.y - 0.900)
       skin ≔ 1.0 - shirt
     let sk ← v <| unpack vICol.x
     sk ≔ sk * sk
@@ -537,7 +536,7 @@ def surfFS (k : Kind) : Sh Unit := do
     let skinC ← v <| sk * (0.92 + 0.16 * noise3 (L * 38.0)) * mix (1 : E .v3) (vec3 1.10 0.80 0.76) (warm * 0.55)
     -- cloth: plain, striped, checked or with a print, chosen by the colours
     let cloth ← v tp
-    iff (is' 1) do
+    iff (r0 <. 2.5 ||. is' 8) do
       let st ← v <| smooth 0.42 0.46 (abs (fract (L.y * 17.0) - 0.5) * 2.0)
       let ck ← v <| 0.5 * smooth 0.30 0.36 (abs (fract (L.y * 13.0) - 0.5) * 2.0) + 0.5 * smooth 0.30 0.36 (abs (fract (L.x * 13.0) - 0.5) * 2.0)
       let pr ← v <| smooth 0.052 0.049 (length ((L.xy - vec2 0 1.27) * vec2 1.0 1.25)) * step 0.05 L.z
@@ -569,7 +568,7 @@ def surfFS (k : Kind) : Sh Unit := do
     -- folds gather at the waist, the elbows and the knees
     let knee ← v <| smooth 0.12 0.0 (abs (L.y - 0.50)) + smooth 0.10 0.0 (abs (L.y - 1.14)) + smooth 0.14 0.0 (abs (L.y - 0.98)) + 0.35
     let fold ← v <| (noise3 (L * vec3 11 5 11 + id * 9.0) + 0.5 * noise3 (L * vec3 26 9 26)) * 0.016 * knee
-    s.n ≔ bump s.n (fold * (shirt + pants) + (hn * 0.004 * hair + noise3 (L * 420.0) * 0.0004 * skin) * fine) vW
+    s.n ≔ bump s.n (fold * (shirt + pants) + (hn * 0.004 * hair + noise3 (L * 300.0) * 0.00008 * skin) * fine) vW
     -- face: eyes with lids, brows, lips
     iff (skin >. 0.5 &&. (L.y >. 1.57 &&. (L.z >. 0.045))) do
       let e ← v <| vec2 (ax - 0.0315) (L.y - 1.6765)
