@@ -368,6 +368,12 @@ def spawnPed : G Unit := do
   let ped := Person.make s.seed id p (yawOf (b - a))
   set { ← get with peds := (← get).peds.push { ped with bi := i, bj := j, bc := if id % 2 == 0 then (c + 1) % 4 else c } }
 
+/-- Is this place on the run-up of a ramp? No car may park there, because it would block the jump. -/
+def runUp (s : World) (p : V3) : Bool := s.ramps.any fun (r : V3 × Float × UInt32) =>
+  let e := p - r.1
+  let f := dirY r.2.1
+  (e.dot f).abs < 150.0 && (e.dot (f.cross V3.up)).abs < 3.4
+
 /-- parked cars wait asleep at the kerb -/
 def spawnParked : G Unit := do
   let s ← get
@@ -379,7 +385,7 @@ def spawnParked : G Unit := do
     if s.parkGone.getD i 0.0 ≤ 0.0 then
       let (p, yaw) := s.l.plan.parked[i]!
       let d := p.distF me
-      if d < 150.0 && (d > 60.0 || s.tick < 200) && !(s.cars.any fun c => c.b.p.distF p < 6.0) then
+      if d < 150.0 && (d > 60.0 || s.tick < 200) && !runUp s p && !(s.cars.any fun c => c.b.p.distF p < 6.0) then
         let id ← spawnCar (pickShape (rnd i.toUInt32 5)) p yaw 6
         modify fun s => { s with parkGone := s.parkGone.set! i 1.0, cars := s.cars.modify (s.cars.size - 1) fun c => if c.id == id then { c with asleep := true, parkIdx := i + 1 } else c }
 
@@ -390,7 +396,7 @@ def populate : G Unit := do
   let keep := fun (c : Car) =>
     let d := c.b.p.distF me
     c.role == 2 || c.id == s.jobCar || c.role == 4 || c.role == 5 && s.job > 0 || c.id == s.inCar
-      || (d < (if c.role == 6 || c.role == 0 then 175.0 else 290.0) && c.b.p.y > -8.0 && !(c.dead && c.fire < -25.0 && d > 40.0) && !(c.stuck > 14.0 && farFromView s c.b.p))
+      || !(c.role == 6 && d > 12.0 && runUp s c.b.p) && (d < (if c.role == 6 || c.role == 0 then 175.0 else 290.0) && c.b.p.y > -8.0 && !(c.dead && c.fire < -25.0 && d > 40.0) && !(c.stuck > 14.0 && farFromView s c.b.p))
   let freed := s.cars.filter fun c => c.parkIdx > 0 && !keep c
   let pg := freed.foldl (init := s.parkGone) fun g c => g.set! (c.parkIdx - 1) 0.0
   let cars := s.cars.filter keep
@@ -412,6 +418,24 @@ def populate : G Unit := do
 def units : Array Nat := #[0, 1, 2, 3, 5, 6]
 def pause : Array Float := #[6.0, 10.0, 8.0, 6.0, 4.5, 3.5]
 
+/-- close the road at p for somebody who drives in direction d: spikes and a patrol car, and from level four a full roadblock -/
+def block (p d : V3) : G Unit := do
+  let s ← get
+  let y ← groundY p.x p.z 60.0
+  -- the strip closes the lanes of the player, and the other side stays open
+  let q : V3 := (⟨p.x, y, p.z⟩ : V3) + (2.4 : Float) • d.cross V3.up
+  let id ← spawnCar 5 ((⟨p.x, y, p.z⟩ : V3) + (5.6 : Float) • d.cross V3.up + (4.0 : Float) • d) (yawOf (d.cross V3.up)) 3
+  -- from level four a second car and two officers close the other side
+  if s.heat ≥ 4.0 then
+    let r := d.cross V3.up
+    let id2 ← spawnCar 5 ((⟨p.x, y, p.z⟩ : V3) - (3.6 : Float) • r + (5.0 : Float) • d) (yawOf (-r)) 3
+    modify fun s => { s with cars := s.cars.map fun c => if c.id == id2 then { c with crew := 0, d := { hand := true, brake := 1.0 } } else c }
+    for x in [-6.4, 2.0] do
+      let q := (⟨p.x, y, p.z⟩ : V3) + (x : Float) • r + (7.0 : Float) • d
+      let pid ← freshId
+      modify fun s => { s with peds := s.peds.push (Person.cop pid q (yawOf (-d)) 2) }
+  modify fun s => { s with spikeT := 24.0 - 2.0 * s.heat, spikes := s.spikes.push (q, d, 0.0), cars := s.cars.map fun c => if c.id == id then { c with crew := 2, stuck := 0.0 } else c }
+
 /-- a strip of spikes across the road in front of a fast player -/
 def spikes (dt : Float) : G Unit := do
   let s ← get
@@ -427,20 +451,7 @@ def spikes (dt : Float) : G Unit := do
     let p : V3 := if alongZ then ⟨near xs p.x, 0, p.z⟩ else ⟨p.x, 0, near zs p.z⟩
     let off := if alongZ then (p.x - s.me.p.x).abs else (p.z - s.me.p.z).abs
     if off < hw && inCity p.x p.z then
-      let y ← groundY p.x p.z 60.0
-      -- the strip closes the lanes of the player, and the other side stays open
-      let q : V3 := (⟨p.x, y, p.z⟩ : V3) + (2.4 : Float) • d.cross V3.up
-      let id ← spawnCar 5 ((⟨p.x, y, p.z⟩ : V3) + (5.6 : Float) • d.cross V3.up + (4.0 : Float) • d) (yawOf (d.cross V3.up)) 3
-      -- from level four a second car and two officers close the other side
-      if s.heat ≥ 4.0 then
-        let r := d.cross V3.up
-        let id2 ← spawnCar 5 ((⟨p.x, y, p.z⟩ : V3) - (3.6 : Float) • r + (5.0 : Float) • d) (yawOf (-r)) 3
-        modify fun s => { s with cars := s.cars.map fun c => if c.id == id2 then { c with crew := 0, d := { hand := true, brake := 1.0 } } else c }
-        for x in [-6.4, 2.0] do
-          let q := (⟨p.x, y, p.z⟩ : V3) + (x : Float) • r + (7.0 : Float) • d
-          let pid ← freshId
-          modify fun s => { s with peds := s.peds.push (Person.cop pid q (yawOf (-d)) 2) }
-      modify fun s => { s with spikeT := 24.0 - 2.0 * s.heat, spikes := s.spikes.push (q, d, 0.0), cars := s.cars.map fun c => if c.id == id then { c with crew := 2, stuck := 0.0 } else c }
+      block p d
   for (p, d, _) in (← get).spikes do
     for i in [0:(← get).cars.size] do
       let c := (← get).cars[i]!

@@ -59,6 +59,11 @@ def heat (h hp : Float) : BaseIO Unit := do
   let g ← rootTake 0
   rootPut { g with heat := h, seen := 20, lastSeen := g.me.p, known := g.inCar, me := { g.me with hp } }
 
+/-- for tests: a roadblock at a place on a road that runs along z -/
+def block (x z : Float) : BaseIO Unit := do
+  let ((), g) ← (Crowd.block ⟨x, 0, z⟩ ⟨0, 0, 1⟩).run (← rootTake 0)
+  rootPut g
+
 /-- for tests: which jobs count as done -/
 def story (bits : UInt32) : BaseIO Unit := do
   let g ← rootTake 0

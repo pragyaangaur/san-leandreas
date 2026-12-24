@@ -129,7 +129,7 @@ def build (dt : Float) : G Unit := do
   let eye := w.ceye
   for p in w.peds do
     if p.act != .sit && (p.p - eye).len < 150.0 then Person.draw st p (Quat.yaw p.yaw) dt w.time
-  if w.inCar == 0 && !(w.camMode == 2 && false) then
+  if w.inCar == 0 && !(w.gun == 7 && w.zoom < 0.4) then
     let behind := (w.ceye - w.me.p - ⟨0, 1.5, 0⟩).len
     if behind > 0.55 then Person.draw st w.me (Quat.yaw w.me.yaw) dt w.time
   for j in w.junk do

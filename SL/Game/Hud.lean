@@ -253,7 +253,7 @@ def cross (s : World) : BaseIO Unit := do
   if s.gun == 7 && s.zoom < 0.4 && s.inCar == 0 then
     -- telescopic sight
     let r := c.h * 0.42
-    ring c x y (r + 400.0 * u) (400.0 * u) 1 ⟨0, 0, 0⟩ 0.93
+    ring c x y (r + c.w) (c.w * 0.5) 1 ⟨0, 0, 0⟩ 0.96
     ring c x y r (2.0 * u) 1 ink 1
     box c (x - r) (y - 0.6 * u) (2.0 * r) (1.2 * u) 0 ⟨0, 0, 0⟩ 0.8
     box c (x - 0.6 * u) (y - r) (1.2 * u) (2.0 * r) 0 ⟨0, 0, 0⟩ 0.8
