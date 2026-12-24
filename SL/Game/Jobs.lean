@@ -285,7 +285,7 @@ def world (dt : Float) (act : Bool) : G String := do
           sound 3 0.8
           modify fun s => { s with cash := s.cash - 150, cashShow := 4, armour := 100, ammo := #[0, s.ammo[1]! + 60, s.ammo[2]! + 180, s.ammo[3]! + 24, s.ammo[4]! + 4, 0] }
   if hint == "" && s.inCar == 0 then
-    if s.cars.any fun c => !c.dead && c.b.p.dist me < 3.6 then hint := "F   GET IN"
+    if s.cars.any fun c => !c.dead && c.b.p.dist me < 4.0 then hint := "F   GET IN"
   let _ := dt
   return hint
 
@@ -372,12 +372,12 @@ def guide : G Unit := do
 /-- a ring of light on the ground with a tall faint beam -/
 def beacon (st : R.Stage) (eye p : V3) (r : Float) (c : V3) (time : Float) : BaseIO Unit := do
   if (p - eye).len > 420.0 then return
-  let n := 14
+  let n := 22
   for i in [0:n] do
     let a := i.toFloat / n.toFloat * 2.0 * pi + time * 0.6
-    let b := a + 2.0 * pi / n.toFloat * 0.55
-    let q := p + ⟨r * a.cos, 0.45, r * a.sin⟩; let q2 := p + ⟨r * b.cos, 0.45, r * b.sin⟩
-    R.rib st q q2 ⟨0, 0.4, 0⟩ (1.8 • c) 0.5
+    let b := a + 2.0 * pi / n.toFloat * 1.02
+    let q := p + ⟨r * a.cos, 0.16, r * a.sin⟩; let q2 := p + ⟨r * b.cos, 0.16, r * b.sin⟩
+    R.rib st q q2 ⟨0, 0.12, 0⟩ (2.2 • c) 0.7
   let side := ((p - eye).cross V3.up).norm
   R.rib st p (p + ⟨0, 26, 0⟩) ((0.35 : Float) • side) (1.5 • c) 0.16
 

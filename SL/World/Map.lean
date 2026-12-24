@@ -263,12 +263,13 @@ partial def rayCell (n : UInt32) (o d : V3) (best : Float) : BaseIO Float := do
   let t1 := fmin (fmin (fmax ax bx) (fmax az bz)) (fmax ay yb)
   rayCell (← load32 n) o d (if t0 < t1 && t0 > 0.0 && t0 < best then t0 else best)
 partial def rayGo (o d : V3) (t max best : Float) : BaseIO Float := do
-  if t > fmin max (best + cs) then return best
+  -- written so that a broken number ends the walk as well
+  if !(t ≤ fmin max (best + cs)) then return best
   let b ← rayCell (← load32 ((← boxHead) + cellIdx (o.x + d.x * t) (o.z + d.z * t) * 4)) o d best
   rayGo o d (t + cs * 0.45) max b
 def rayBoxes (o d : V3) (max : Float) : BaseIO Float := rayGo o d 0.0 max max
 partial def rayGround (o d : V3) (t step max : Float) : BaseIO Float := do
-  if t ≥ max then return max
+  if !(t < max) then return max
   let y := o.y + d.y * t
   if y < 260.0 && y < (← groundY (o.x + d.x * t) (o.z + d.z * t) (y + 1.0)) then return t
   rayGround o d (t + step) (step * 1.06) max

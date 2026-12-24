@@ -421,10 +421,11 @@ def doors (i : Input) : G Unit := do
   if s.over > 0.0 || s.me.hp ≤ 0.0 then return
   if ← i.hit 70 then
     if s.inCar != 0 then getOut else
-      let mut best := 4.2; let mut k := 0
+      let mut best := 3.0; let mut k := 0
       for j in [0:s.cars.size] do
         let c := s.cars[j]!
-        let d := c.b.p.dist s.me.p - (if c.shape == 8 then 1.0 else 0.0)
+        let e := c.b.q.conj.rot (s.me.p - c.b.p)
+        let d := (⟨fmax (e.x.abs - c.b.h.x) 0, e.y * 0.6, fmax (e.z.abs - c.b.h.z) 0⟩ : V3).len
         if !c.dead && d < best && c.b.v.len < 12.0 then best := d; k := j + 1
       if k > 0 then getIn (k - 1)
 

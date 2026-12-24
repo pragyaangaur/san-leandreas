@@ -6,3 +6,4 @@ HANDOFF.md
 *.log
 /tmp/
 web/game.wasm
+web/t.js

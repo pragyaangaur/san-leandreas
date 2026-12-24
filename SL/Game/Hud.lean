@@ -39,7 +39,7 @@ def textW (s : String) (face : UInt32) (size : Float) : BaseIO Float := do
   let mut w := 0.0
   for i in [0:n.toNat] do
     let b ← Root.strByte s i.toUInt32
-    w := w + (← loadF32 (c.adv + (face * 96 + (b - 32) % 96) * 4)) * size * 1.5
+    w := w + ((← loadF32 (c.adv + (face * 96 + (b - 32) % 96) * 4)) + 0.022 * face.toFloat) * size * 1.5
   return w
 /-- text with its left end at x and its baseline at y -/
 def text (s : String) (x y size : Float) (face : UInt32) (col : V3) (a : Float) : BaseIO Unit := do
@@ -52,7 +52,7 @@ def text (s : String) (x y size : Float) (face : UInt32) (col : V3) (a : Float) 
     if b != 32 then
       let u := (k % 16).toFloat / 16.0; let v := (k / 16).toFloat / 12.0
       quad c (x - 0.125 * cell) (y - 0.72 * cell) cell cell u v (u + 1.0 / 16.0) (v + 1.0 / 12.0) col a 1 0 0 0
-    x := x + (← loadF32 (c.adv + k * 4)) * cell
+    x := x + ((← loadF32 (c.adv + k * 4)) + 0.022 * face.toFloat) * cell
 /-- align: 0 left, 1 centre, 2 right; a soft shadow keeps it readable on any background -/
 def label (s : String) (x y size : Float) (face : UInt32) (col : V3) (a : Float) (align : Nat) : BaseIO Unit := do
   let w ← if align == 0 then pure 0.0 else textW c s face size
