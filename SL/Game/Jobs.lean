@@ -1,69 +1,12 @@
-import SL.Game.Player
+import SL.Game.Story
 /-!
 # Jobs, gems, shops and the sandbox
 
-A job is a list of steps, so a new job is only data. `tick` looks at the current step once per frame and moves on when it is done.
+`tick` looks at the current step of a job once per frame and moves on when it is done.
 -/
-open Map World
+open Map World Story
 
 namespace Jobs
-
-/-- crossing number (i, j) of the street grid, with an offset -/
-def X (i j : Nat) (dx dz : Float) : V3 := ⟨xs[i]! + dx, 3.15, zs[j]! + dz⟩
-
-def list : Array Job := #[
-  { name := "FIRST LEMMA", brief := "Deliver a parcel across town", at' := X 7 5 12 30, pay := 400, steps := #[
-      .say "Vera: every proof starts small. Take any car and bring this parcel to the docks.",
-      .go (X 11 3 5 40) 7 "Drive to Port Decidable" 95 true,
-      .say "Vera: good. Now the copy for the beach office.",
-      .go (X 8 9 40 (-5)) 7 "Drive to Coercion Beach" 100 true] },
-  { name := "MODUS PONENS GP", brief := "Win a street race", at' := X 9 5 5 (-30), pay := 1200, steps := #[
-      .take (X 9 5 (-1.9) (-22)) pi 7 "Get in the Big Theorem",
-      .race #[X 9 4 0 0, X 9 2 0 0, X 7 2 0 0, X 7 4 0 0, X 5 4 0 0, X 5 6 0 0, X 7 6 0 0, X 7 8 0 0, X 9 8 0 0, X 9 6 0 0, X 9 5 0 (-20)] 3 "Finish first" 0] },
-  { name := "ESCAPE ANALYSIS", brief := "Steal a prototype and lose the police", at' := X 4 2 12 (-40), pay := 1500, steps := #[
-      .say "Omar: the Infinita is parked at the towers. The owner will notice.",
-      .take (X 8 3 5.2 45) 0 1 "Take the Infinita GT",
-      .heat 3 "Omar: they noticed.",
-      .lose "Lose the police",
-      .go (X 2 6 (-5) 40) 7 "Bring the car to Induction Gardens" 0 true] },
-  { name := "FARE SHARE", brief := "Drive a taxi for an evening", at' := X 6 3 12 40, pay := 700, steps := #[
-      .take (X 6 3 (-5.2) 50) pi 6 "Get in the taxi",
-      .fare (X 5 1 9.5 30) "Pick up the student",
-      .go (X 1 4 5 (-40)) 7 "Student: my exam starts soon! To the Gardens." 75 true,
-      .fare (X 2 6 9.5 40) "Pick up the surfer",
-      .go (X 5 9 30 5) 7 "Surfer: the waves are up. Beach, please." 80 true,
-      .fare (X 8 8 9.5 30) "Pick up the banker",
-      .go (X 8 3 5 50) 7 "Banker: downtown, and quickly." 70 true] },
-  { name := "COUNTEREXAMPLE", brief := "Stop a van full of forged proofs", at' := X 10 6 12 30, pay := 1400, steps := #[
-      .say "Vera: a grey van claims that all numbers are equal. Refute it.",
-      .wreck (X 11 6 1.9 40) pi 4 "Wreck the van",
-      .heat 2 "Vera: that was loud. Get out of there.",
-      .lose "Lose the police"] },
-  { name := "LEAP OF FAITH", brief := "Jump farther than 28 metres", at' := X 7 9 40 (-12), pay := 800, steps := #[
-      .take (X 7 9 60 (-5.2)) (pi * 0.5) 1 "Take the Infinita GT",
-      .jump 28 "Find a ramp and fly 28 metres. Yellow ramps stand on the beach road."] },
-  { name := "CASE BASH", brief := "Clear a gang out of the docks", at' := X 12 2 (-12) 40, pay := 1800, steps := #[
-      .say "Omar: the Junk Theorems hold the yard. Go through them case by case.",
-      .clear #[X 12 3 14 30, X 12 3 (-14) 45, X 12 3 11 70, X 12 4 (-12) 25, X 12 4 13 40, X 12 4 (-13) 65, X 12 4 12 85] "Clear the yard",
-      .heat 2 "Omar: somebody called the police.",
-      .lose "Lose the police"] },
-  { name := "UPPER BOUND", brief := "Fly through the rings", at' := X 6 5 12 70, pay := 1600, steps := #[
-      .take ⟨-34, 3.15, 246⟩ 0 8 "Get in the Copterm. SPACE climbs and SHIFT sinks.",
-      .rings #[⟨-60, 50, 130⟩, ⟨-190, 95, 0⟩, ⟨-120, 125, -160⟩, ⟨-10, 135, -60⟩, ⟨110, 130, 60⟩, ⟨110, 80, 260⟩, ⟨50, 50, 520⟩, ⟨60, 40, 780⟩, ⟨330, 60, 720⟩, ⟨560, 80, 420⟩, ⟨690, 90, 60⟩, ⟨420, 120, -260⟩, ⟨250, 165, -640⟩, ⟨110, 185, -1040⟩] "Fly through the rings" 190] },
-  { name := "THE BIG PROOF", brief := "Everything you have proved so far", at' := X 8 4 12 (-30), pay := 10000, steps := #[
-      .say "Vera: the last lemma sits in a safe at the docks. The Junk Theorems have it.",
-      .clear #[X 12 6 14 30, X 12 6 (-14) 45, X 12 6 11 70, X 12 7 (-12) 25, X 12 7 13 40, X 12 7 (-13) 65, X 12 7 12 85, X 12 7 (-12) 95, X 12 6 12 95] "Take the safe from the gang",
-      .take (X 12 7 5.2 50) pi 1 "Take their car",
-      .heat 4 "Vera: the whole city is after you!",
-      .go ⟨50, 3.2, -436⟩ 12 "Reach the hill road" 0 true,
-      .lose "Lose the police in the hills",
-      .go ⟨90, 137.2, -1036⟩ 12 "Take the proof to the telescope" 0 true] }]
-
-def current (s : World) : Option (Job × Step) := do
-  if s.job == 0 then none else
-  let j ← list[s.job - 1]?
-  let st ← j.steps[s.step]?
-  return (j, st)
 
 /-- nearest crossing to a place -/
 def nearNode (p : V3) : Nat := Id.run do
@@ -106,21 +49,52 @@ def spawnAt (shape : Nat) (p : V3) (yaw : Float) (role : Nat) : G Nat := do
   modify fun s => { s with cars := s.cars.filter fun c => c.id == s.inCar || c.b.p.distF p > 5.5 }
   Crowd.spawnCar shape ⟨p.x, y, p.z⟩ yaw role
 
+/-- a car of the job that drives through the streets like a citizen -/
+def spawnDriver (shape : Nat) (p : V3) (yaw : Float) (role : Nat) (hp : Float) (col : V3) : G Unit := do
+  let id ← spawnAt shape p yaw role
+  let a := nearNode p
+  let b := Crowd.nextNode a a 0.4 none
+  modify fun s => { s with jobCar := id, cars := s.cars.map fun c => if c.id == id then { c with a := a, bn := b, c := Crowd.nextNode a b 0.6 none, hp, col } else c }
+
+/-- put the player on foot next to somebody and start the dialogue -/
+def openScene (who : Nat) (p : V3) (lines : Array (Nat × String)) : G Unit := do
+  let s ← get
+  let y ← floorY p.x p.z (p.y + 2.5)
+  let p : V3 := ⟨p.x, y, p.z⟩
+  let e := (s.me.p - p).flat
+  let d := if e.len < 0.3 then (⟨0, 0, 1⟩ : V3) else e.norm
+  let q := p + (1.45 : Float) • d
+  let o ← pushOut q.x q.z 0.35 (q.y + 0.4) (q.y + 1.6)
+  let q : V3 := if o.y > 0.5 then ⟨o.x, q.y, o.z⟩ else q
+  let d := (q - p).flat.norm
+  modify fun s => { s with
+    scene := true, lines, lineT := 0, npc := some (who, p, yawOf d), aiming := 0, noteT := 0, inCar := 0,
+    cars := s.cars.map (fun c => if c.id == s.inCar && s.inCar != 0 then { c with role := 0, d := { hand := true, brake := 1.0 }, b := { c.b with v := V3.zero, w := V3.zero } } else c) |>.filter fun c => c.id == s.jobCar || c.b.p.distF p > 3.6 || c.role != 1 && c.role != 6
+    me := { s.me with p := q, v := V3.zero, spd := 0, act := .idle, aim := 0, crouch := 0, yaw := yawOf (-d) }, cyaw := yawOf (-d) }
+
+/-- steps at which a failed job can start again -/
+def isCheckpoint : Step → Bool
+  | .lose .. | .say .. | .talk .. => false
+  | _ => true
+
 /-- set a step up when it begins -/
 def enter : G Unit := do
   let s ← get
-  let some (_, st) := current s | return
-  modify fun s => { s with sub := 0, jobT := 0, lastJump := 0, place := 1 }
+  let some (j, st) := current s | return
+  modify fun s => { s with sub := 0, jobT := 0, lastJump := 0, place := 1, susp := 0 }
+  if isCheckpoint st then
+    let car := match s.carIdx s.inCar with | some i => s.cars[i]!.shape | none => 99
+    modify fun s => { s with cpJob := s.job, cpStep := s.step, cp := s.me.p, cpYaw := s.me.yaw, cpCar := car }
   match st with
   | .go _ _ _ t _ => modify fun s => { s with jobT := t }
   | .take p yaw shape _ =>
     let id ← spawnAt shape p yaw 0
     modify fun s => { s with jobCar := id }
-  | .heat n t =>
-    modify fun s => { s with heat := if s.noHeat then 0.0 else fmax s.heat n, seen := 14 }
-    say t 6
+  | .heat n w t =>
+    modify fun s => { s with heat := if s.noHeat then 0.0 else fmax s.heat n, seen := 6.0 + 5.0 * n, lastSeen := s.me.p, copT := 3.0 }
+    line w t
   | .race ps n _ t =>
-    modify fun s => { s with jobT := t }
+    modify fun s => { s with jobT := t, count := 3.6 }
     let f := (ps[0]! - s.me.p).flat.norm
     let r := f.cross V3.up
     for k in [0:n] do
@@ -133,70 +107,126 @@ def enter : G Unit := do
       let id ← freshId
       let o ← pushOut p.x p.z 0.5 (p.y + 0.3) (p.y + 1.6)
       modify fun s => { s with peds := s.peds.push (Person.thug id ⟨o.x, p.y, o.z⟩ (id.toFloat * 1.7)) }
-  | .wreck p yaw shape _ =>
-    let id ← spawnAt shape p yaw 5
-    let a := nearNode p
-    let b := Crowd.nextNode a a 0.4 none
-    modify fun s => { s with jobCar := id, cars := s.cars.map fun c => if c.id == id then { c with a := a, bn := b, c := Crowd.nextNode a b 0.6 none, hp := 160, col := ⟨0.42, 0.43, 0.45⟩ } else c }
+  | .wreck p yaw shape _ => spawnDriver shape p yaw 5 (if shape == 4 then 130 else 190) (if shape == 4 then ⟨0.42, 0.43, 0.45⟩ else ⟨0.86, 0.84, 0.78⟩)
+  | .tail p yaw shape secs _ =>
+    spawnDriver shape p yaw 7 100 ⟨0.55, 0.16, 0.14⟩
+    modify fun s => { s with jobT := secs }
   | .fare p _ =>
     let id ← freshId
     modify fun s => { s with peds := s.peds.push { Person.make (id * 3).toUInt32 id p (yawOf (s.me.p - p)) with role := 3, act := .idle, hp := 1e6 } }
-  | .say t => say t 7
+  | .say w t => line w t
+  | .talk w p ls => openScene w (p.getD j.at') ls
   | _ => pure ()
 
 def clean : G Unit := modify fun s =>
-  { s with job := 0, step := 0, jobT := 0, target := none, route := #[], peds := s.peds.filter fun p => p.role < 2,
-           cars := s.cars.map fun c => if c.role == 4 then { c with role := 0 } else if c.id == s.jobCar && c.role == 5 then { c with role := 1 } else c, jobCar := 0 }
+  { s with job := 0, step := 0, jobT := 0, target := none, route := #[], scene := false, npc := none, count := 0, peds := s.peds.filter fun p => p.role < 2,
+           cars := s.cars.map fun c => if c.role == 4 || c.id == s.jobCar && c.role == 7 then { c with role := 0 } else if c.id == s.jobCar && c.role == 5 then { c with role := 1 } else c, jobCar := 0 }
 
 def fail (why : String) : G Unit := do
   sound 9 0.8
   clean
-  modify fun s => { s with banner := { big := "SORRY", small := why, t := 4, good := false } }
+  modify fun s => { s with lines := #[], retryT := 45, banner := { big := "SORRY", small := why, t := 4, good := false } }
 
 def begin' (k : Nat) : G Unit := do
   sound 3 0.7
-  modify fun s => { s with job := k + 1, step := 0, banner := { big := list[k]!.name, small := list[k]!.brief, t := 3 } }
+  modify fun s => { s with job := k + 1, step := 0, retryT := 0, lines := #[], banner := {} }
   enter
+
+/-- go back to the last checkpoint with the same kind of vehicle -/
+def retry : G Unit := do
+  let s ← get
+  sound 3 0.7
+  clean
+  let y ← floorY s.cp.x s.cp.z (s.cp.y + 2.0)
+  modify fun s => { s with job := s.cpJob, step := s.cpStep, retryT := 0, lines := #[], banner := {}, heat := 0, seen := 0, chop := none, fade := 1, inCar := 0, armour := fmax s.armour 50,
+                           cars := s.cars.filter fun c => c.role != 3 && c.b.p.distF s.cp > 9.0, peds := s.peds.filter fun p => p.role != 1,
+                           ammo := #[0, max s.ammo[1]! 40, max s.ammo[2]! 90, max s.ammo[3]! 12, max s.ammo[4]! 2, 0],
+                           me := { s.me with p := ⟨s.cp.x, y, s.cp.z⟩, v := V3.zero, yaw := s.cpYaw, act := .idle, hp := 100 }, cyaw := s.cpYaw }
+  if s.cpCar < 9 then
+    let id ← Crowd.spawnCar s.cpCar ⟨s.cp.x, y, s.cp.z⟩ s.cpYaw 2
+    modify fun s => { s with inCar := id, jobCar := id, me := { s.me with act := .sit } }
+  enter
+
+def doneBit (s : World) (k : Nat) : Bool := s.done.toUInt32 &&& ((1 : UInt32) <<< k.toUInt32) != 0
+/-- the story goes one job at a time, and finished jobs can be played again -/
+def unlocked (s : World) (k : Nat) : Bool := (List.range k).all (doneBit s)
+/-- the job that the story waits for -/
+def nextJob (s : World) : Option Nat := (List.range list.size).find? fun k => !doneBit s k
 
 def next : G Unit := do
   let s ← get
   let some j := list[s.job - 1]? | return
+  -- the name of the job appears when its first scene is over
+  if s.step == 0 then modify fun s => { s with banner := { big := j.name, small := acts[j.act]!, t := 3.5 } }
   if s.step + 1 < j.steps.size then
-    set { s with step := s.step + 1 }
-    sound 3 0.5
+    modify fun s => { s with step := s.step + 1 }
+    if s.step > 0 then sound 3 0.5
     enter
   else
     let bit := (1 : UInt32) <<< (s.job - 1).toUInt32
     let first := s.done.toUInt32 &&& bit == 0
     let pay := if first then j.pay else j.pay / 4
+    let last := s.job == list.size
     sound 4 0.9
     clean
     modify fun s => { s with cash := s.cash + pay, cashShow := 5, done := (s.done.toUInt32 ||| bit).toNat, saveT := 0,
-                             banner := { big := "Q.E.D.", small := s!"{j.name} proved, +${pay}", t := 5 } }
-
-def doneBit (s : World) (k : Nat) : Bool := s.done.toUInt32 &&& ((1 : UInt32) <<< k.toUInt32) != 0
-/-- the last job opens when the others are done -/
-def unlocked (s : World) (k : Nat) : Bool := k + 1 < list.size || (List.range (list.size - 1)).all (doneBit s)
+                             banner := if last then { big := "THE END", small := "Every certificate in San Leandreas is checked again. The city is yours.", t := 9 } else { big := "Q.E.D.", small := s!"{j.name} proved, +${pay}", t := 5 } }
 
 /-- where the current step wants the player to be -/
 def goal (s : World) : Option (V3 × Float) :=
+  let car := fun (p : V3) => ((s.carIdx s.jobCar).map fun i => s.cars[i]!.b.p).getD p
   match current s with
   | some (_, .go p r _ _ _) => some (p, r)
-  | some (_, .take p _ _ _) => if s.inCar == s.jobCar then none else some (((s.carIdx s.jobCar).map fun i => s.cars[i]!.b.p).getD p, 2.0)
+  | some (_, .take p _ _ _) => if s.inCar == s.jobCar then none else some (car p, 2.0)
   | some (_, .race ps _ _ _) => (ps[s.sub]?).map (·, 11.0)
   | some (_, .rings ps _ _) => (ps[s.sub]?).map (·, 13.0)
   | some (_, .clear ps _) => ((s.peds.find? fun p => p.role == 2 && p.hp > 0.0).map (·.p)).or ps[0]? |>.map (·, 3.0)
-  | some (_, .wreck p _ _ _) => some (((s.carIdx s.jobCar).map fun i => s.cars[i]!.b.p).getD p, 3.0)
+  | some (_, .wreck p _ _ _) | some (_, .tail p _ _ _ _) => some (car p, 3.0)
   | some (_, .fare p _) => some (p, 7.0)
+  | some (_, .jump ..) => (s.ramps.foldl (init := (none : Option V3)) fun b (r : V3 × Float × UInt32) => match b with
+      | none => some r.1
+      | some q => if r.1.distF s.me.p < q.distF s.me.p then some r.1 else some q).map (·, 4.0)
+  | none => if s.job == 0 && s.started then (nextJob s).map fun k => (list[k]!.at', 1.6) else none
   | _ => none
 
+/-- the task in one sentence -/
 def label (s : World) : String :=
   match current s with
-  | some (_, .go _ _ t _ _) | some (_, .take _ _ _ t) | some (_, .lose t) | some (_, .wreck _ _ _ t) | some (_, .jump _ t) | some (_, .fare _ t) => t
+  | some (_, .go _ _ t _ _) | some (_, .take _ _ _ t) | some (_, .lose t) | some (_, .wreck _ _ _ t) | some (_, .fare _ t) | some (_, .tail _ _ _ _ t) => t
+  | some (_, .jump _ t) => t
   | some (_, .race ps _ t _) => s!"{t}: gate {min (s.sub + 1) ps.size} of {ps.size}, place {s.place}"
   | some (_, .rings ps t _) => s!"{t}: {s.sub} of {ps.size}"
   | some (_, .clear ps t) => s!"{t}: {(s.peds.filter fun p => p.role == 2 && p.hp > 0.0).size} of {ps.size} left"
   | _ => ""
+
+/-- which key or trick helps at this moment -/
+def coach (s : World) : String :=
+  let car := s.inCar != 0
+  let dist := (goal s).elim 0.0 fun g => g.1.distF s.me.p
+  match current s with
+  | some (_, .go _ r _ _ need) =>
+    if need && !car then "Get in any car: stand next to it and press F"
+    else if dist < r + 14.0 && s.me.v.len > 10.0 then "Slow down and stop in the gold ring"
+    else if car then "Follow the gold arrows on the road" else "Walk to the gold diamond, or take a car with F"
+  | some (_, .take ..) => if car then "Press F to get out, then take the marked one" else if dist < 6.0 then "Press F to get in" else "Go to the gold diamond"
+  | some (_, .lose _) => if s.spot then "They see you. Turn corners until buildings hide you" else s!"Hidden. Stay out of sight for {s.seen.ceil.toUInt32} more seconds"
+  | some (_, .race ..) => if s.count > 0.0 then "Wait for the start" else "Drive through the gold gates. SHIFT is turbo, SPACE is the handbrake"
+  | some (_, .rings ..) => "SPACE climbs, SHIFT sinks, W tips forward, A and D turn"
+  | some (_, .clear ..) => if dist > 70.0 then "Follow the gold arrows to the gang" else if s.gun == 0 || s.gun == 5 then "Press 3 for the rifle, and hold the right mouse button to aim" else "Red points on the radar are the gang. Fight from behind cover"
+  | some (_, .wreck ..) => if !car && dist > 40.0 then "Take a car with F and catch up" else "Ram it, or press 3 and shoot. Shots at the wheels slow it down"
+  | some (_, .tail ..) => if dist < 16.0 then "Too close! Drop back" else if dist > 85.0 then "Too far! Catch up" else "Good distance. Keep it between 20 and 80 metres"
+  | some (_, .jump ..) => if car then s!"Hit the ramp at full speed with SHIFT. Best try: {s.lastJump.toUInt32} m" else "Get back in the car with F"
+  | some (_, .fare ..) => if car then "Stop next to the gold diamond" else "Get back in the taxi with F"
+  | _ => ""
+
+/-- somebody who waits for the player: the giver of the next job, or the partner of the next scene -/
+def waiting (s : World) : Option (Nat × V3) :=
+  if s.job == 0 then (nextJob s).map fun k => (list[k]!.who, list[k]!.at') else
+  match list[s.job - 1]? with
+  | none => none
+  | some j => match j.steps[s.step + 1]? with
+    | some (.talk w (some p) _) => some (w, p)
+    | _ => none
 
 /-! ## Gems, shops, places -/
 
@@ -262,11 +292,17 @@ def world (dt : Float) (act : Bool) : G String := do
       sound 4 0.7
       modify fun s => { s with gems := all.toNat, cash := s.cash + 100, cashShow := 4, saveT := 0, note := if n == 30 then "All 30 gems found. The sandbox menu now has free ammo for ever." else s!"Gem {n} of 30, +$100", noteT := 4 }
       if n == 30 then modify fun s => { s with cash := s.cash + 20000, freeAmmo := true }
+  if s.scene then return ""
+  if s.job == 0 && s.retryT > 0.0 then
+    modify fun s => { s with retryT := s.retryT - dt }
+    hint := "E   TRY AGAIN FROM THE LAST CHECKPOINT"
+    if act then retry; return ""
   if s.job == 0 then
     for h : k in [0:list.size] do
       let j := list[k]
-      if unlocked s k && j.at'.distF me < 4.0 then
-        hint := s!"E   {j.name}: {j.brief}"
+      if unlocked s k && j.at'.distF me < 4.5 then
+        if s.heat ≥ 1.0 then hint := "LOSE THE POLICE FIRST" else
+        hint := if doneBit s k then s!"E   PLAY AGAIN: {j.name}" else s!"E   TALK TO {people[j.who]!.name}: {j.brief}"
         if act then begin' k; return ""
   for (kind, p) in shops do
     if p.distF me < 4.5 then
@@ -286,7 +322,6 @@ def world (dt : Float) (act : Bool) : G String := do
           modify fun s => { s with cash := s.cash - 150, cashShow := 4, armour := 100, ammo := #[0, s.ammo[1]! + 60, s.ammo[2]! + 180, s.ammo[3]! + 24, s.ammo[4]! + 4, 0] }
   if hint == "" && s.inCar == 0 then
     if s.cars.any fun c => !c.dead && c.b.p.dist me < 4.0 then hint := "F   GET IN"
-  let _ := dt
   return hint
 
 /-- advance the running job -/
@@ -295,17 +330,34 @@ def tick (dt : Float) : G Unit := do
   let some (_, st) := current s | return
   if s.over > 0.0 then
     clean
+    modify fun s => { s with retryT := 45, lines := #[] }
     return
   let me := s.me.p
+  if s.count > 0.0 then modify fun s => { s with count := fmax 0.0 (s.count - dt) }
+  if let .talk .. := st then
+    if s.lines.isEmpty then
+      modify fun s => { s with scene := false, npc := none }
+      next
+    return
   if s.jobT > 0.0 then
     let t := s.jobT - dt
     modify fun s => { s with jobT := fmax t 0.0 }
-    if t ≤ 0.0 then fail "Out of time"; return
+    if t ≤ 0.0 then
+      if let .tail .. := st then next else fail "Out of time"
+      return
   let lost := s.jobCar != 0 && (match s.carIdx s.jobCar with | some i => s.cars[i]!.dead | none => true)
   match st with
   | .go p r _ _ needCar => if p.distF me < r && (!needCar || s.inCar != 0) && s.me.v.len < 12.0 then next
   | .take .. => if lost then fail "The vehicle is gone" else if s.inCar == s.jobCar then next
-  | .heat .. | .say _ => next
+  | .heat .. | .say .. => next
+  | .talk .. => pure ()
+  | .tail .. =>
+    if lost then fail "The bookkeeper will not lead anybody anywhere now" else
+    let d := (goal s).elim 0.0 fun g => g.1.distF me
+    let k := if d < 16.0 then 0.34 else if d > 85.0 then 0.16 else -0.10
+    let u := sat (s.susp + k * dt)
+    modify fun s => { s with susp := u }
+    if u ≥ 1.0 then fail (if d < 40.0 then "He noticed you" else "You lost him")
   | .lose _ => if s.heat < 1.0 then next
   | .race ps _ _ _ =>
     let g := ps[min s.sub (ps.size - 1)]!
@@ -316,7 +368,10 @@ def tick (dt : Float) : G Unit := do
     let place := s.cars.foldl (init := 1) fun n c => if c.role == 4 && score c.cp c.b.p > mine then n + 1 else n
     modify fun s => { s with sub, place }
     if sub ≥ ps.size then
-      if place == 1 then next else fail s!"You finished in place {place}"
+      if place == 1 then
+        modify fun s => { s with cars := s.cars.map fun c => if c.role == 4 then { c with role := 0 } else c }
+        next
+      else fail s!"You finished in place {place}"
   | .rings ps _ _ =>
     if s.inCar != 0 && (ps[s.sub]?.elim false fun g => g.dist me < 14.0) then
       sound 3 0.6
@@ -327,7 +382,7 @@ def tick (dt : Float) : G Unit := do
   | .wreck .. =>
     if lost then next
     else match s.carIdx s.jobCar with
-      | some i => if s.cars[i]!.b.p.distF me > 520.0 then fail "The van got away"
+      | some i => if s.cars[i]!.b.p.distF me > 520.0 then fail "The driver got away"
       | none => pure ()
   | .jump len _ => if s.lastJump ≥ len then next
   | .fare p _ =>
@@ -352,7 +407,7 @@ def respawn (dt : Float) : G Unit := do
     let fee := min s.cash (s.cash / 10 + 50)
     modify fun s => { s with over := 0, slow := 1, heat := 0, seen := 0, grab := 0, inCar := 0, cash := s.cash - fee, cashShow := 5, fade := 1, hurt := 0, chop := none, rockets := #[],
                              cars := (s.cars.map fun c => if c.role == 2 then { c with role := 0 } else c).filter (·.role != 3), peds := s.peds.filter fun p => p.role != 1,
-                             me := { Person.hero with p, yaw := 0 }, cyaw := 0, cpitch := -0.1, idle := 0 }
+                             me := { Person.hero with p, yaw := 0 }, cyaw := 0, cpitch := -0.1, idle := 0, spikes := #[], spot := false }
 
 /-- target line on the radar, once per second -/
 def guide : G Unit := do
@@ -398,8 +453,38 @@ def draw : G Unit := do
     R.add st 11 ⟨c, 0, -n⟩ ⟨0, 1, 0⟩ ⟨n, 0, c⟩ p V3.zero 1 1 1 0 0 0 0 0
   if s.job == 0 then
     for h : k in [0:list.size] do
-      if unlocked s k then beacon st eye list[k].at' 1.6 (if doneBit s k then ⟨0.35, 0.8, 0.5⟩ else ⟨1, 0.72, 0.2⟩) t
+      if unlocked s k then beacon st eye list[k].at' (if doneBit s k then 1.0 else 1.6) (if doneBit s k then ⟨0.20, 0.5, 0.3⟩ else ⟨1, 0.72, 0.2⟩) t
   for (kind, p) in shops do beacon st eye p 1.8 (if kind == 0 then ⟨0.3, 0.6, 1⟩ else ⟨1, 0.3, 0.25⟩) t
+  -- people of the story
+  let who := match s.npc with
+    | some (w, p, yaw) => some (w, p, yaw, (match s.lines[0]? with | some (q, _) => q == w | none => false))
+    | none => (waiting s).map fun (w, p) => (w, p, yawOf (s.me.p - p), false)
+  if let some (w, p, yaw, talks) := who then
+    if p.dist eye < 120.0 then
+      let y ← floorY p.x p.z (p.y + 2.5)
+      Person.draw st { people[w]!.ped with p := ⟨p.x, y, p.z⟩, yaw, act := .idle, talk := if talks then 1.0 else 0.0 } (Quat.yaw yaw) 0 t
+  -- arrows along the way for drivers
+  if s.route.size > 1 && s.inCar != 0 && !s.scene then
+    let mut left := 9.0 - fractF (t * 0.55) * 9.0
+    let mut n := 0
+    for i in [1:s.route.size] do
+      let a := s.route[i - 1]!; let b := s.route[i]!
+      let l := a.distF b
+      let d := (b - a).flat.norm
+      let r := d.cross V3.up
+      while left < l && n < 11 do
+        let q := a + left • d + (if i == 1 then 0.0 else 1.9 : Float) • r
+        let far := q.distF s.me.p
+        if far > 9.0 then
+          let y ← groundY q.x q.z (s.me.p.y + 3.0)
+          let q : V3 := ⟨q.x, y + 0.13, q.z⟩
+          let al := 0.75 * sat ((105.0 - far) * 0.02)
+          for u in [1.0, -1.0] do
+            R.rib st (q + (0.75 : Float) • d) (q + (u * 0.95) • r - (0.35 : Float) • d) ((0.24 : Float) • d) ⟨2.4, 1.5, 0.3⟩ al
+        left := left + 9.0
+        n := n + 1
+      left := left - l
+      if n ≥ 11 then break
   match current s with
   | some (_, .rings ps _ _) =>
     for k in [s.sub:min ps.size (s.sub + 3)] do
@@ -413,10 +498,36 @@ def draw : G Unit := do
         R.rib st (p + e a 11.0) (p + e b 11.0) (e ((a + b) * 0.5) 0.6) c 0.8
   | some (_, .race ps _ _ _) =>
     if let some p := ps[s.sub]? then beacon st eye (p + ⟨0, -0.1, 0⟩) 7.0 ⟨1, 0.7, 0.15⟩ t
-  | some (_, .take ..) | some (_, .wreck ..) =>
+  | some (_, .take ..) | some (_, .wreck ..) | some (_, .tail ..) =>
     if let some (p, _) := goal s then
       R.puff st (p + ⟨0, 2.6 + 0.2 * (t * 4.0).sin, 0⟩) 0.35 ⟨1, 0.7, 0.15⟩ 1.5 0 1 0.2 0
   | some (_, .clear ..) =>
     for p in s.peds do if p.role == 2 && p.hp > 0.0 then R.puff st (p.p + ⟨0, 2.2, 0⟩) 0.16 ⟨1, 0.15, 0.1⟩ 1.6 0 1 0.2 0
+  | some (_, .jump ..) | none => pure ()
   | _ => if let some (p, r) := goal s then beacon st eye p (r * 0.6) ⟨1, 0.72, 0.2⟩ t
+
+/-- the camera of a scene: a wide picture first, then over the shoulder of the listener -/
+def film : G Unit := do
+  let s ← get
+  let some (_, npc, _) := s.npc | return
+  if !s.scene then return
+  let speaker := match s.lines[0]? with | some (w, _) => w | none => 0
+  let a := s.me.p; let b := npc
+  let side := (b - a).flat.norm.cross V3.up
+  let first := match current s with | some (_, .talk _ _ ls) => s.lines.size == ls.size | _ => false
+  let push := 0.03 * fmin s.lineT 6.0
+  let up1 := fun (p : V3) (h : Float) => p + (⟨0, h, 0⟩ : V3)
+  let (eye, look, fov) :=
+    if first then ((0.5 : Float) • (a + b) + (3.3 - push : Float) • side + ⟨0, 1.55, 0⟩, up1 ((0.5 : Float) • (a + b)) 1.25, 0.80)
+    else
+      let (sp, li) := if speaker == 0 then (a, b) else (b, a)
+      let d := (sp - li).flat.norm
+      (up1 li 1.68 - (0.50 - push : Float) • d + (0.50 : Float) • side, up1 sp 1.56, 0.50)
+  -- keep walls out of the picture
+  let e := eye - look
+  let t ← Map.rayBoxes look e.norm (e.len + 0.2)
+  let eye := look + (fmin e.len (fmax 0.5 (t - 0.2))) • e.norm
+  let back := (eye - look).norm
+  let r := (V3.up.cross back).norm
+  modify fun s => { s with ceye := eye, v := { s.v with eye, back, right := r, up := back.cross r, fov, player := s.me.p } }
 end Jobs

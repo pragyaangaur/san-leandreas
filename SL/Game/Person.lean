@@ -66,6 +66,18 @@ def pose (p : Ped) (time : Float) : Array Quat × Quat × Float := Id.run do
       ra := ((rx (up * a * 0.72)).mul (rz (0.10 * a))); re := rx (up * 0.24 * a - 0.1)
       la := ((rx (up * a * 0.95)).mul (rz (-0.52 * a))); le := rx (-0.22 * a)
     chest := (ry (0.12 * a)).mul (rx 0.04)
+  if p.act == .idle && p.aim < 0.1 && sp < 0.2 && p.crouch < 0.1 then
+    -- weight on one leg, and hands that move while the person speaks
+    let q := (time * 0.45 + p.id.toFloat).sin
+    hips := rz (0.035 * q)
+    chest := (rx (0.02 + breath)).mul (rz (-0.05 * q))
+    la := (rx 0.04).mul (rz 0.13); ra := (rx 0.02).mul (rz (-0.13)); le := rx (-0.28); re := rx (-0.24)
+    ll := rz (0.05 + 0.02 * q); rl := rz (-0.07 + 0.02 * q); lk := rx 0.06; rk := rx 0.03
+    if p.talk > 0.0 then
+      let a := (time * 3.1).sin; let b := (time * 2.3 + 1.0).sin
+      ra := (rx (-0.42 - 0.16 * a)).mul (rz (-0.20)); re := (rx (-1.35 - 0.30 * b)).mul (ry (-0.25 * a))
+      if p.id % 2 == 1 then la := (rx (-0.30 + 0.12 * b)).mul (rz 0.18); le := rx (-1.25 + 0.25 * a)
+      head := (rx (0.05 * b)).mul (ry (0.07 * a)); chest := (rx 0.05).mul (ry (0.06 * b))
   match p.act with
   | .sit =>
     y := -0.42

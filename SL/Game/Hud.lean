@@ -1,6 +1,6 @@
 import SL.Game.Jobs
 /-! # Interface: every box, letter and dial is one quad -/
-open Mem World
+open Mem World Story
 
 namespace Hud
 
@@ -61,6 +61,39 @@ def label (s : String) (x y size : Float) (face : UInt32) (col : V3) (a : Float)
   text c s (x + o) (y + o) size face ink (a * 0.7)
   text c s x y size face col a
 
+/-- Text that wraps at `maxW`. Returns the y of the last line. With `show' := false` it only measures. -/
+def para (s : String) (x y size : Float) (face : UInt32) (col : V3) (a maxW : Float) (show' : Bool) : BaseIO Float := do
+  let n := s.utf8ByteSize.toUInt32
+  let cell := size * 1.5
+  let adv := fun (i : UInt32) => (do
+    let b ← Root.strByte s i
+    return ((← loadF32 (c.adv + (face * 96 + (b - 32) % 96) * 4)) + 0.022 * face.toFloat) * cell : BaseIO Float)
+  let mut cx := x
+  let mut y := y
+  let o := fmax 1.0 (size * 0.055)
+  for i in [0:n.toNat] do
+    let i := i.toUInt32
+    let b ← Root.strByte s i
+    let start := i == 0 || (← Root.strByte s (i - 1)) == 32
+    if start && b != 32 then
+      let mut w := 0.0
+      for j in [i.toNat:n.toNat] do
+        if (← Root.strByte s j.toUInt32) == 32 then break
+        w := w + (← adv j.toUInt32)
+      if cx + w > x + maxW && cx > x then
+        cx := x
+        y := y + size * 1.32
+    if b != 32 && show' then
+      let k := face * 96 + (b - 32) % 96
+      let u := (k % 16).toFloat / 16.0; let v := (k / 16).toFloat / 12.0
+      quad c (cx - 0.125 * cell + o) (y - 0.72 * cell + o) cell cell u v (u + 1.0 / 16.0) (v + 1.0 / 12.0) ink (a * 0.7) 1 0 0 0
+      quad c (cx - 0.125 * cell) (y - 0.72 * cell) cell cell u v (u + 1.0 / 16.0) (v + 1.0 / 12.0) col a 1 0 0 0
+    cx := cx + (← adv i)
+  return y
+
+/-- a square that stands on its corner -/
+def diamond (x y r : Float) (col : V3) (a : Float) : BaseIO Unit := quad c (x - r) (y - r) (2.0 * r) (2.0 * r) 0 0 1 1 col a 0 (r * 0.25) 0 (pi * 0.25)
+
 /-- position on the map picture -/
 def mapUv (x z : Float) : Float × Float := ((x + City.mapR) / (2.0 * City.mapR), (z - City.mapCz + City.mapR) / (2.0 * City.mapR))
 
@@ -68,8 +101,8 @@ def mapUv (x z : Float) : Float × Float := ((x + City.mapR) / (2.0 * City.mapR)
 def blips (s : World) : Array (V3 × Float × V3 × Bool) := Id.run do
   let mut r := #[]
   if s.job == 0 then
-    for h : k in [0:Jobs.list.size] do
-      if Jobs.unlocked s k then r := r.push (if Jobs.doneBit s k then mint else gold, 4.6, Jobs.list[k].at', false)
+    for h : k in [0:Story.list.size] do
+      if Jobs.doneBit s k then r := r.push (mint, 3.2, Story.list[k].at', false)
   for (kind, p) in Jobs.shops do r := r.push (if kind == 0 then sky else coral, 3.6, p, false)
   for q in s.cars do
     if q.role == 3 && !q.dead then r := r.push (if fractF (s.time * 2.0) < 0.5 then ⟨1, 0.2, 0.2⟩ else ⟨0.2, 0.4, 1⟩, 3.8, q.b.p, false)
@@ -138,6 +171,11 @@ def dash (s : World) : BaseIO Unit := do
   label c s!"{kmh.toUInt32}" cx (cy + 10.0 * u) (38.0 * u) 1 white 1 1
   label c "KM/H" cx (cy + 27.0 * u) (11.0 * u) 0 white 0.7 1
   label c (if heli then s!"{q.b.p.y.toUInt32} M" else if q.b.v.dot q.b.fwd < -0.6 then "R" else s!"{q.gear}") cx (cy - 24.0 * u) (15.0 * u) 1 gold 1 1
+  -- turbo around the dial, and a warning for burst tyres
+  if !heli then
+    ring c cx cy (r + 9.0 * u) (3.0 * u) 1 ink 0.4
+    ring c cx cy (r + 9.0 * u) (3.0 * u) (sat q.turbo) (if q.burn then white else sky) (if q.turbo < 0.1 then 0.4 else 0.95)
+    if q.flats != 0 then label c "TYRE BURST" cx (cy - r - 18.0 * u) (14.0 * u) 1 (if fractF (s.time * 2.0) < 0.5 then coral else white) 1 1
   let hp := sat (q.hp * 0.01)
   box c (cx - 34.0 * u) (cy + 36.0 * u) (68.0 * u) (4.0 * u) (2.0 * u) white 0.2
   box c (cx - 34.0 * u) (cy + 36.0 * u) (68.0 * u * hp) (4.0 * u) (2.0 * u) (if hp < 0.35 then coral else mint) 1
@@ -150,14 +188,21 @@ def corner (s : World) : BaseIO Unit := do
   label c s!"${s.cash}" x (72.0 * u) (30.0 * u) 1 (if s.cashShow > 0.0 then mint else white) 1 2
   -- the police record as five tombstones
   if s.heat > 0.0 || s.grab > 0.0 then
-    let blink := s.seen < 6.0 && fractF (s.time * 2.5) < 0.5
+    let blink := !s.spot && s.heat ≥ 1.0 && fractF (s.time * 1.6) < 0.5
     for i in [0:5] do
       let on := s.heat ≥ i.toFloat + 1.0 || i == 0 && s.heat > 0.05
       let y := 84.0 * u
       let bx := x - (5.0 - i.toFloat) * 23.0 * u + 5.0 * u
       box c (bx - 1.5 * u) (y - 1.5 * u) (19.0 * u) (23.0 * u) (3.0 * u) ink 0.6
       box c bx y (16.0 * u) (20.0 * u) (2.0 * u) (if on then (if blink then ⟨0.6, 0.6, 0.65⟩ else coral) else ⟨0.35, 0.36, 0.4⟩) (if on then 1 else 0.5)
-  let y := 134.0 * u
+    -- a bar shows how long the player must stay out of sight
+    if s.heat ≥ 1.0 then
+      let w := 110.0 * u
+      let full := 6.0 + 5.0 * s.heat.floor
+      label c (if s.spot then "SEEN" else "SEARCHING") (x - w - 10.0 * u) (99.0 * u) (13.0 * u) 1 (if s.spot then coral else white) 0.95 2
+      box c (x - w) (112.0 * u) w (4.0 * u) (2.0 * u) ink 0.6
+      box c (x - w) (112.0 * u) (w * sat (s.seen / full)) (4.0 * u) (2.0 * u) (if s.spot then coral else sky) 1
+  let y := 142.0 * u
   if s.inCar == 0 || s.gun == 1 || s.gun == 2 then
     label c Fight.gunNames[s.gun]! x y (17.0 * u) 1 white 0.95 2
     if s.gun > 0 && s.gun < 5 then label c (if s.freeAmmo then "FREE AMMO" else s!"{s.ammo[s.gun]!}") x (y + 21.0 * u) (17.0 * u) 0 (if s.ammo[s.gun]! == 0 && !s.freeAmmo then coral else gold) 1 2
@@ -184,21 +229,111 @@ def plate (s : String) (cx y size : Float) (col : V3) (a : Float) : BaseIO Unit 
   box c (cx - w * 0.5 - size * 0.8) (y - size * 1.15) (w + size * 1.6) (size * 1.75) (size * 0.4) ink (0.62 * a)
   text c s (cx - w * 0.5) y size 0 col a
 
+/-- the task panel: which job, which step, what to do, and which key helps -/
+def task (s : World) : BaseIO Unit := do
+  let u := c.u
+  let x := 30.0 * u; let y := 28.0 * u; let w := 372.0 * u; let pad := 16.0 * u
+  let (head, sub, main, tip) := match current s with
+    | some (j, _) =>
+      -- lines and scenes do not count as steps
+      let real := fun (q : Step) => Jobs.isCheckpoint q && (match q with | .heat .. => false | _ => true) || (match q with | .lose .. => true | _ => false)
+      let n := (j.steps.filter real).size
+      let k := ((j.steps.extract 0 (s.step + 1)).filter real).size
+      (j.name, s!"{k} / {n}", Jobs.label s, Jobs.coach s)
+    | none => match Jobs.nextJob s with
+      | some k =>
+        let j := Story.list[k]!
+        ("NEXT IN THE STORY", s!"{k + 1} / {Story.list.size}", s!"Go to {people[j.who]!.name}: {j.brief}",
+          if j.at'.distF s.me.p < 8.0 then (if s.inCar != 0 then "Stop and press E" else "Press E to talk") else if s.inCar == 0 then "Get in a car with F and follow the gold diamond" else "Follow the gold arrows on the road")
+      | none => ("SAN LEANDREAS", "", "", "")
+  if main == "" then return
+  let tw := w - 2.0 * pad
+  let y1 ← para c main (x + pad) (y + 52.0 * u) (20.0 * u) 0 white 1 tw false
+  let y2 ← para c tip (x + pad) (y1 + 25.0 * u) (14.5 * u) 0 white 1 tw false
+  let bar := match current s with | some (_, .tail ..) => true | _ => false
+  let hh := y2 - y + (if s.jobT > 0.0 then 40.0 * u else 0.0) + (if bar then 14.0 * u else 0.0) + 14.0 * u
+  box c x y w hh (9.0 * u) ink 0.62
+  box c x (y + 9.0 * u) (3.5 * u) (hh - 18.0 * u) (1.7 * u) gold 1
+  label c head (x + pad) (y + 24.0 * u) (14.0 * u) 1 gold 1 0
+  label c sub (x + w - pad) (y + 24.0 * u) (14.0 * u) 1 white 0.7 2
+  let _ ← para c main (x + pad) (y + 52.0 * u) (20.0 * u) 0 white 1 tw true
+  let _ ← para c tip (x + pad) (y1 + 25.0 * u) (14.5 * u) 0 ⟨0.78, 0.84, 0.9⟩ 1 tw true
+  if s.jobT > 0.0 then
+    let t := s.jobT.ceil.toUInt32.toNat
+    label c s!"{t / 60}:{pad2 (t % 60)}" (x + pad) (y2 + 34.0 * u) (28.0 * u) 1 (if s.jobT < 12.0 && !bar then coral else gold) 1 0
+  if bar then
+    box c (x + pad) (y2 + 44.0 * u) tw (5.0 * u) (2.5 * u) white 0.2
+    box c (x + pad) (y2 + 44.0 * u) (tw * sat s.susp) (5.0 * u) (2.5 * u) (if s.susp > 0.6 then coral else gold) 1
+
+/-- A gold diamond over the target with the distance. It sits on the edge of the screen when the target is out of view. -/
+def marker (s : World) : BaseIO Unit := do
+  let u := c.u
+  let some g := s.target | return
+  let ring := match current s with | some (_, .rings ..) => true | _ => false
+  let p := g + ⟨0, if ring then 0.0 else 2.9, 0⟩
+  let e := p - s.v.eye
+  let z := -(e.dot s.v.back)
+  let t := (s.v.fov * 0.5).tan
+  let ax := e.dot s.v.right; let ay := e.dot s.v.up
+  let hw := c.w * 0.5; let hh := c.h * 0.5
+  let zz := fmax z.abs 0.05
+  let sx := ax / (zz * t) * hh; let sy := -(ay / (zz * t)) * hh
+  let mx := hw - 60.0 * u; let my := hh - 70.0 * u
+  let out := z < 0.05 || sx.abs > mx || sy.abs > my
+  -- a target behind the camera is shown below, on its side
+  let sy := if z < 0.05 then fmax sy.abs (0.6 * hh) else sy
+  let k := if out then fmin 1.0 (fmin (mx / fmax sx.abs 1.0) (my / fmax sy.abs 1.0)) else 1.0
+  let k := if z < 0.05 then fmin (mx / fmax sx.abs 1.0) (my / fmax sy.abs 1.0) else k
+  let x := hw + sx * k; let y := hh + sy * k
+  let d := g.distF s.me.p
+  let r := (if out then 9.0 else 8.0 + 1.0 * (s.time * 4.0).sin) * u
+  diamond c x y (r + 2.5 * u) ink 0.8
+  diamond c x y r gold 1
+  if out then arrow c (x + 22.0 * u * signF sx) y (8.0 * u) (if sx > 0.0 then pi * 0.5 else -(pi * 0.5)) gold 0.95
+  label c s!"{d.toUInt32} m" x (y + 27.0 * u) (14.0 * u) 1 white 0.95 1
+
+/-- dialogue: the name of the speaker above the line -/
+def speech (s : World) : BaseIO Unit := do
+  let u := c.u
+  let some (w, t) := s.lines[0]? | return
+  let q := people[w]!
+  let size := (if s.scene then 23.0 else 19.0) * u
+  let maxW := fmin (c.w * 0.62) (720.0 * u)
+  let one ← textW c t 0 size
+  let tw := fmin one maxW
+  let x := (c.w - tw) * 0.5
+  let y := c.h - (if s.scene then 96.0 else 176.0) * u
+  let y2 ← para c t x y size 0 white 1 (maxW + 2.0) false
+  let pad := 18.0 * u
+  let a := sat (s.lineT * 6.0)
+  if !s.scene then box c (x - pad) (y - size * 2.45) (tw + 2.0 * pad) (y2 - y + size * 3.1) (8.0 * u) ink (0.66 * a)
+  label c q.name x (y - size * 1.32) (size * 0.76) 1 q.col a 0
+  if !s.scene then label c "PHONE" (x + tw) (y - size * 1.32) (size * 0.55) 1 white (0.45 * a) 2
+  let _ ← para c t x y size 0 white a (maxW + 2.0) true
+
+/-- black bars and the dialogue of a scene -/
+def scene (s : World) : BaseIO Unit := do
+  let u := c.u
+  let b := 78.0 * u
+  box c 0 0 c.w b 0 ⟨0, 0, 0⟩ 1
+  box c 0 (c.h - 150.0 * u) c.w (150.0 * u) 0 ⟨0, 0, 0⟩ 0.94
+  if let some (j, _) := current s then
+    if s.step == 0 then
+      label c acts[j.act]! (40.0 * u) (36.0 * u) (13.0 * u) 1 gold 0.9 0
+      label c j.name (40.0 * u) (60.0 * u) (22.0 * u) 1 white 1 0
+  label c "E  NEXT" (c.w - 40.0 * u) (50.0 * u) (14.0 * u) 1 white 0.7 2
+  speech c s
+
 def messages (s : World) (hint : String) : BaseIO Unit := do
   let u := c.u
   let mid := c.w * 0.5
-  if s.noteT > 0.0 then plate c s.note mid (c.h - 96.0 * u) (18.0 * u) white (sat (s.noteT * 2.0))
-  if hint != "" then plate c hint mid (c.h - 142.0 * u) (18.0 * u) gold 1
-  let l := Jobs.label s
-  if l != "" then
-    label c l mid (44.0 * u) (21.0 * u) 0 white 1 1
-    if s.jobT > 0.0 then
-      let t := s.jobT.ceil.toUInt32.toNat
-      label c s!"{t / 60}:{pad2 (t % 60)}" mid (80.0 * u) (32.0 * u) 1 (if s.jobT < 12.0 then coral else gold) 1 1
-    if let some t := s.target then label c s!"{(t.distF s.me.p).toUInt32} m" mid ((if s.jobT > 0.0 then 102.0 else 66.0) * u) (14.0 * u) 0 gold 0.9 1
+  if s.noteT > 0.0 then plate c s.note mid (c.h - 60.0 * u) (18.0 * u) white (sat (s.noteT * 2.0))
+  if hint != "" then plate c hint mid (c.h - 108.0 * u) (18.0 * u) gold 1
   if s.areaT > 0.0 then
     let a := sat (s.areaT * 1.5) * sat ((4.0 - s.areaT) * 2.0)
     label c s.area (c.w - 34.0 * u) (c.h - 208.0 * u) (30.0 * u) 1 white a 2
+  if s.lines.size > 0 then speech c s
+  if s.count > 0.0 then label c (if s.count < 0.6 then "GO" else s!"{s.count.ceil.toUInt32 - 1}") mid (c.h * 0.42) (120.0 * u) 1 (if s.count < 0.6 then mint else white) 1 1
   let b := s.banner
   if b.t > 0.0 then
     let a := sat (b.t * 1.4)
@@ -226,18 +361,18 @@ def bigMap (s : World) : BaseIO Unit := do
     box c (x - q - 1.5 * u) (y - q - 1.5 * u) (2.0 * q + 3.0 * u) (2.0 * q + 3.0 * u) (q + 1.5 * u) ink 1
     box c (x - q) (y - q) (2.0 * q) (2.0 * q) q col 1
   if s.job == 0 then
-    for h : k in [0:Jobs.list.size] do
+    for h : k in [0:Story.list.size] do
       if Jobs.unlocked s k then
-        let j := Jobs.list[k]
+        let j := Story.list[k]
         let (x, y) := onto j.at'
         label c j.name x (y - 9.0 * u) (12.0 * u) 1 white 1 1
   let (x, y) := onto s.me.p
   arrow c x y (12.0 * u) (pi - s.me.yaw) white 1
   label c "SAN LEANDREAS" (c.w * 0.5) (42.0 * u) (30.0 * u) 1 gold 1 1
-  label c "M closes the map. Yellow is work, blue is paint, red is ammo." (c.w * 0.5) (c.h - 10.0 * u) (14.0 * u) 0 white 0.9 1
+  label c "M closes the map. Gold is the story, green is a finished job, blue is paint, red is ammo." (c.w * 0.5) (c.h - 10.0 * u) (14.0 * u) 0 white 0.9 1
 
-def helpRows : Array (String × String) := #[("W A S D", "walk or drive"), ("MOUSE", "look around"), ("F", "get in or out of any vehicle"), ("SHIFT / SPACE", "run / jump or handbrake"), ("LEFT / RIGHT MOUSE", "shoot / aim"),
-  ("1 TO 6 OR WHEEL", "choose a weapon"), ("E", "start a job or use a shop"), ("TAB", "sandbox menu"), ("M", "map"), ("C / H / R", "camera / horn / radio"), ("X", "crouch"), ("COPTERM", "SPACE up, SHIFT down, W A S D fly"), ("P", "pause and show this list")]
+def helpRows : Array (String × String) := #[("W A S D", "walk or drive"), ("MOUSE", "look around"), ("F", "get in or out of any vehicle"), ("SHIFT / SPACE", "run / jump, and in a car turbo / handbrake"), ("LEFT / RIGHT MOUSE", "shoot / aim"),
+  ("1 TO 6 OR WHEEL", "choose a weapon"), ("E", "talk, use a shop, next line"), ("TAB", "sandbox menu"), ("M", "map"), ("C / H / R", "camera / horn / radio"), ("X", "crouch"), ("COPTERM", "SPACE up, SHIFT down, W A S D fly"), ("P", "pause and show this list")]
 
 def help (s : World) : BaseIO Unit := do
   let u := c.u
@@ -252,9 +387,9 @@ def help (s : World) : BaseIO Unit := do
     let yy := y + (92.0 + 26.0 * i.toFloat) * u
     label c a (x + 34.0 * u) yy (15.0 * u) 1 white 1 0
     label c b (x + 250.0 * u) yy (15.0 * u) 0 white 0.85 0
-  let n := (List.range 9).foldl (init := 0) fun n k => if Jobs.doneBit s k then n + 1 else n
+  let n := (List.range Story.list.size).foldl (init := 0) fun n k => if Jobs.doneBit s k then n + 1 else n
   let g := (List.range 30).foldl (init := 0) fun n k => if s.gems.toUInt32 &&& ((1 : UInt32) <<< k.toUInt32) != 0 then n + 1 else n
-  label c s!"Jobs {n} of 9     Gems {g} of 30     Longest jump {s.bestJump.toUInt32} m" (x + 34.0 * u) (y + 460.0 * u) (16.0 * u) 0 mint 1 0
+  label c s!"Jobs {n} of {Story.list.size}     Gems {g} of 30     Longest jump {s.bestJump.toUInt32} m" (x + 34.0 * u) (y + 460.0 * u) (16.0 * u) 0 mint 1 0
 
 def onOff (b : Bool) : String := if b then "ON" else "OFF"
 def slowNames : Array (String × Float) := #[("1/4", 0.25), ("1/2", 0.5), ("NORMAL", 1.0)]
@@ -298,8 +433,10 @@ def draw (hint : String) (w h : Float) : G Unit := do
   let c : Ui := { st := s.l.stage, adv := s.l.gfx.fontAdv, w, h, u := fmin (h / 800.0) (w / 1000.0) }
   if !s.started then title c s; return
   if s.menu == 2 then bigMap c s; return
+  if s.scene then scene c s; return
   if s.over ≤ 0.0 then
-    radar c s; dash c s; corner c s; cross c s
+    marker c s; radar c s; dash c s; corner c s; cross c s
+    if s.menu != 1 then task c s
   messages c s hint
   if s.menu == 1 then sandbox c s
   if s.menu == 3 then help c s

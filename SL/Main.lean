@@ -49,7 +49,7 @@ def job (k : UInt32) : BaseIO Unit := do
 /-- for tests: finish off the gang and the car of the job -/
 def cheat (u : UInt32) : BaseIO Unit := do
   let g ← rootTake 0
-  let ring : Option V3 := match Jobs.current g with | some (_, .rings ..) => (Jobs.goal g).map (·.1) | _ => none
+  let ring : Option V3 := match Story.current g with | some (_, .rings ..) => (Jobs.goal g).map (·.1) | _ => none
   let g : World := match ring with
     | some p => if u == 1 then { g with cars := g.cars.map fun c => if c.id == g.inCar then { c with b := { c.b with p, v := V3.zero } } else c } else g
     | none => g
@@ -58,6 +58,11 @@ def cheat (u : UInt32) : BaseIO Unit := do
 def heat (h hp : Float) : BaseIO Unit := do
   let g ← rootTake 0
   rootPut { g with heat := h, seen := 20, lastSeen := g.me.p, me := { g.me with hp } }
+
+/-- for tests: which jobs count as done -/
+def story (bits : UInt32) : BaseIO Unit := do
+  let g ← rootTake 0
+  rootPut { g with done := bits.toNat }
 
 /-- for tests: one number of the state -/
 def peek (k : UInt32) : BaseIO Float := do
@@ -75,7 +80,7 @@ def peek (k : UInt32) : BaseIO Float := do
     | 27 => (g.target.getD V3.zero).x | 28 => (g.target.getD V3.zero).z | 29 => g.sub.toFloat | 30 => g.place.toFloat | 31 => g.scale | 32 => g.route.size.toFloat | 33 => (g.route[1]?.getD V3.zero).x | 34 => (g.route[1]?.getD V3.zero).z
     | 35 => g.jobT | 36 => g.lastJump
     | 37 => car.elim 0 (·.gear.toFloat) | 38 => car.elim 0 (·.rpm) | 39 => car.elim 0 (·.turbo) | 40 => car.elim 0 (·.flats.toFloat) | 41 => if g.spot then 1 else 0 | 42 => g.seen | 43 => car.elim 0 (·.slip)
-    | 44 => (g.cars.filter fun c => c.role == 3 && c.b.p.dist g.me.p < 40.0).size.toFloat | 45 => g.spikes.size.toFloat
+    | 44 => (g.cars.filter fun c => c.role == 3 && c.b.p.dist g.me.p < 40.0).size.toFloat | 45 => g.spikes.size.toFloat | 46 => if g.scene then 1 else 0 | 47 => g.susp | 48 => g.done.toFloat | 49 => g.count | 50 => g.retryT
     | _ => 0
   rootPut g
   return r

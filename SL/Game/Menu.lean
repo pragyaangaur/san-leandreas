@@ -52,7 +52,7 @@ def keys (i : Input) : G Bool := do
   let s ← get
   if !s.started then
     if i.clicked != 0 || (← i.hit 13) || (← i.hit 32) || (i.pad && (← Input.fl i.ptr 15) > 0.5) then
-      set { s with started := true, fade := 1, note := "Yellow lights are jobs. The car in front of you is yours.", noteT := 7 }
+      set { s with started := true, fade := 1, note := if s.done == 0 then "Vera is waiting. Follow the gold diamond. The orange car is yours: press F to get in." else "Follow the gold diamond to go on with the story.", noteT := 9 }
       sound 4 0.6
     return false
   let toggle := fun (n : Nat) => modify fun s => { s with menu := if s.menu == n then 0 else n }
@@ -75,13 +75,13 @@ def keys (i : Input) : G Bool := do
 
 def load : G Unit := do
   let num := fun (k : UInt32) (d : Float) => (do let x ← GL.load k; return if x ≥ 0.0 then x else d : BaseIO Float)
-  let cash ← num 0 250; let done ← num 1 0; let gems ← num 2 0; let jump ← num 3 0; let volume ← num 4 0.5
+  let cash ← num 0 250; let done ← num 5 0; let gems ← num 2 0; let jump ← num 3 0; let volume ← num 4 0.5
   modify fun s => { s with cash := cash.toUInt32.toNat, done := done.toUInt32.toNat, gems := gems.toUInt32.toNat, bestJump := jump, volume, saveT := 10, freeAmmo := gems.toUInt32 == 0x3FFFFFFF }
 
 def save (dt : Float) : G Unit := do
   let s ← get
   if s.saveT ≤ 0.0 then
-    GL.save 0 s.cash.toFloat; GL.save 1 s.done.toFloat; GL.save 2 s.gems.toFloat; GL.save 3 s.bestJump; GL.save 4 s.volume
+    GL.save 0 s.cash.toFloat; GL.save 5 s.done.toFloat; GL.save 2 s.gems.toFloat; GL.save 3 s.bestJump; GL.save 4 s.volume
     set { s with saveT := 10 }
   else set { s with saveT := s.saveT - dt }
 end Menu

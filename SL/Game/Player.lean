@@ -12,6 +12,8 @@ structure Input where
   w : Float := 1280
   h : Float := 720
   pad : Bool := false
+  /-- no key counts, for scenes -/
+  mute : Bool := false
   mx : Float := 0
   my : Float := 0
   /-- movement from keys or a gamepad: right and forward -/
@@ -22,8 +24,8 @@ structure Input where
   deriving Inhabited
 
 namespace Input
-def key (i : Input) (k : UInt32) : BaseIO Bool := return (← load8 (i.ptr + k)) != 0
-def hit (i : Input) (k : UInt32) : BaseIO Bool := return (← load8 (i.ptr + 256 + k)) != 0
+def key (i : Input) (k : UInt32) : BaseIO Bool := return !i.mute && (← load8 (i.ptr + k)) != 0
+def hit (i : Input) (k : UInt32) : BaseIO Bool := return !i.mute && (← load8 (i.ptr + 256 + k)) != 0
 def fl (p k : UInt32) : BaseIO Float := loadF32 (p + 512 + k * 4)
 /-- the arrow keys belong to the sandbox menu while it is open -/
 def read (p : UInt32) (arrows : Bool) : BaseIO Input := do
@@ -131,7 +133,7 @@ def vehicles (dt : Float) (course : Array V3) : G Unit := do
         | 5 | 7 => Crowd.roadAI i c dt
         | 3 => if s.heat ≥ 1.0 then (if c.crew > 0 then Crowd.copAI i c dt else pure { c with d := { brake := 1.0, hand := true } })
                else pure { c with role := 1, c := Crowd.nextNode c.a c.bn 0.5 none }
-        | 4 => pure (Crowd.raceAI c dt course (clampF (1.0 + 0.012 * ((me - c.b.p).dot c.b.fwd)) 0.82 1.28))
+        | 4 => if s.count > 0.0 then pure { c with d := { brake := 1.0, hand := true } } else pure (Crowd.raceAI c dt course (clampF (1.0 + 0.012 * ((me - c.b.p).dot c.b.fwd)) 0.82 1.28))
         | 2 => pure c
         | _ => pure { c with d := { brake := 0.35, hand := c.role == 0 } }
       modify fun s => { s with cars := s.cars.set! i c' }
@@ -405,7 +407,7 @@ def driving (i : Input) (dt : Float) : G Unit := do
       let up := if hand then 1.0 else 0.0
       let dn := if i.btn &&& 0 != 0 then 1.0 else 0.0
       { c with d := { gas := up - dn, steer := -i.sx }, aim := ⟨i.sx * 0.45, 0, i.sy⟩ }
-    else { c with d := { gas := i.gas - i.brake, steer := -i.sx, hand, boost } }
+    else if s.count > 0.0 then { c with d := { brake := 1.0, hand := true } } else { c with d := { gas := i.gas - i.brake, steer := -i.sx, hand, boost } }
   let c : Car := if c.shape == 8 && (← i.key 16) then { c with d := { c.d with gas := -1.0 } } else c
   -- a car that lies on its roof is put back on its wheels after a moment
   let c : Car := if c.shape != 8 && !c.dead && c.b.up.y < 0.35 && c.b.v.len < 2.5 then

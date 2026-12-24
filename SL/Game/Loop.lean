@@ -40,11 +40,18 @@ def play (i : Input) (dt0 : Float) : G String := do
   modify fun s => { s with time := s.time + dt, tick := s.tick + 1, fade := fmax 0.0 (s.fade - dt0 * 0.7), noteT := s.noteT - dt0, cashShow := s.cashShow - dt0,
                            hurt := fmax 0.0 (s.hurt - dt0 * 0.7), areaT := s.areaT - dt0, banner := { s.banner with t := s.banner.t - dt0 } }
   weather dt
-  Player.camera i dt0
-  Player.doors i
-  if (← get).inCar == 0 then Player.onFoot i dt else Player.driving i dt
-  Player.shooting i dt
-  let course := match Jobs.current (← get) with | some (_, .race ps _ _ _) => ps | _ => #[]
+  let use ← i.hit 69
+  if (← get).scene then
+    Player.onFoot { ptr := i.ptr, mute := true } dt
+    Jobs.film
+  else
+    Player.camera i dt0
+    Player.doors i
+    if (← get).inCar == 0 then Player.onFoot i dt else Player.driving i dt
+    Player.shooting i dt
+  let talking := (← get).scene
+  Story.speak dt0 (talking && (use || (← i.hit 13) || i.clicked &&& 1 != 0))
+  let course := match Story.current (← get) with | some (_, .race ps _ _ _) => ps | _ => #[]
   Player.vehicles dt course
   for k in [0:(← get).peds.size] do Crowd.stepPed k dt
   if (← get).tick % 6 == 0 then
@@ -52,10 +59,11 @@ def play (i : Input) (dt0 : Float) : G String := do
     if (← get).angry then modify fun s => { s with cars := s.cars.map fun c => if c.role == 1 then { c with role := 5 } else c }
   Crowd.police dt
   Player.effects dt
-  let hint ← Jobs.world dt (← i.hit 69)
+  let hint ← Jobs.world dt (use && !talking)
   Jobs.tick dt
   Jobs.respawn dt0
   Jobs.guide
+  if (← get).scene then Jobs.film
   -- health comes back slowly up to a half, and the name of a new area is shown
   modify fun s =>
     let me := if s.me.hp > 0.0 && s.me.hp < 50.0 && s.hurt ≤ 0.0 then { s.me with hp := s.me.hp + dt * 2.0 } else s.me

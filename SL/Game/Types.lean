@@ -109,6 +109,8 @@ structure Ped where
   punch : Float := 0
   crouch : Float := 0
   walkT : Float := 0
+  /-- 1 while this person speaks in a scene -/
+  talk : Float := 0
   deriving Inhabited
 
 /-- Loose objects: broken street furniture, crates and things from the sandbox menu -/
@@ -167,7 +169,8 @@ inductive Step
   | go (p : V3) (r : Float) (text : String) (time : Float) (needCar : Bool)
   /-- take a vehicle of this shape that waits at a place -/
   | take (p : V3) (yaw : Float) (shape : Nat) (text : String)
-  | heat (n : Float) (text : String)
+  /-- raise the police level, and somebody comments on it -/
+  | heat (n : Float) (who : Nat) (text : String)
   | lose (text : String)
   /-- race along the points against rivals -/
   | race (ps : Array V3) (rivals : Nat) (text : String) (time : Float)
@@ -177,11 +180,19 @@ inductive Step
   | wreck (p : V3) (yaw : Float) (shape : Nat) (text : String)
   | jump (len : Float) (text : String)
   | fare (p : V3) (text : String)
-  | say (text : String)
+  /-- a line over the phone while the game goes on -/
+  | say (who : Nat) (text : String)
+  /-- a scene with a person who stands at a place, or where the job begins -/
+  | talk (who : Nat) (p : Option V3) (lines : Array (Nat × String))
+  /-- follow a car for some seconds without being noticed -/
+  | tail (p : V3) (yaw : Float) (shape : Nat) (secs : Float) (text : String)
   deriving Inhabited
 
 structure Job where
   name : String
+  /-- who gives the job, and in which act -/
+  who : Nat := 1
+  act : Nat := 0
   /-- short text in the start marker -/
   brief : String
   at' : V3
@@ -314,6 +325,23 @@ structure World where
   /-- way to the current target along the streets -/
   route : Array V3 := #[]
   target : Option V3 := none
+  -- dialogue and scenes
+  lines : Array (Nat × String) := #[]
+  lineT : Float := 0
+  scene : Bool := false
+  npc : Option (Nat × V3 × Float) := none
+  /-- how nervous the followed driver is -/
+  susp : Float := 0
+  /-- countdown before a race -/
+  count : Float := 0
+  -- the last checkpoint: job and step, place, direction and vehicle
+  cpJob : Nat := 0
+  cpStep : Nat := 0
+  cp : V3 := V3.zero
+  cpYaw : Float := 0
+  cpCar : Nat := 99
+  /-- time in which a failed job can be tried again -/
+  retryT : Float := 0
   lastJump : Float := 0
   saveT : Float := 0
   angry : Bool := false
