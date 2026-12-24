@@ -301,6 +301,8 @@ structure World where
   lastJump : Float := 0
   saveT : Float := 0
   angry : Bool := false
+  /-- loudness of everything, from 0 to 1 -/
+  volume : Float := 0.5
   deriving Inhabited
 
 abbrev G := StateT World BaseIO

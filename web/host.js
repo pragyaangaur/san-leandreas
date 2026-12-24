@@ -47,7 +47,8 @@ addEventListener('contextmenu', e => e.preventDefault());
 
 // ---- sound: Lean writes stereo samples and the page queues them ----
 let ac = null, nextT = 0;
-function wake() { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 }); } if (ac.state === 'suspended') ac.resume(); }
+// Test pages opened with ?hold never make a sound.
+function wake() { if (location.search.includes('hold')) return; if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 }); } if (ac.state === 'suspended') ac.resume(); }
 
 const cached = { depth: -1, cull: -1, blend: -1 };
 const js = {

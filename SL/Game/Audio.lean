@@ -238,11 +238,11 @@ def music (i0 : UInt32) (st : Station) (vol : Float) : BaseIO Unit := do
     add a (i0 + i.toUInt32) ((mid + arp * lr * 0.13 + old * 0.10) * v) ((mid + arp * lr * 0.10 + old * 0.20) * v)
 
 /-- soft limit at the end -/
-def limit : BaseIO Unit := do
+def limit (vol : Float) : BaseIO Unit := do
   for i in [0:2940] do
     let p := a + buf + i.toUInt32 * 4
     let x ← loadF32 p
-    storeF32 p (x / (1.0 + 0.55 * x.abs))
+    storeF32 p (vol * x / (1.0 + 0.55 * x.abs))
 
 def run : G Unit := do
   let w ← get
@@ -280,6 +280,6 @@ def run : G Unit := do
     for e in [0:12] do event a i0 e.toUInt32
     let on := w.radio > 0 && (car.isSome || !w.started)
     if on || (← g a 124) > 0.001 then music a i0 stations[(fmax (w.radio.toFloat - 1.0) 0.0).toUInt32.toNat]! (if on then (if w.menu ≥ 2 then 0.25 else 0.5) else 0.0)
-  limit a
+  limit a (w.volume * w.volume)
   GL.audio (a + buf) frames
 end Audio
