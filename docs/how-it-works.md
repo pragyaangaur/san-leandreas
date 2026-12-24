@@ -35,7 +35,13 @@ A job is a list of steps in `SL/Game/Story.lean`, such as a conversation, a driv
 
 ## Police
 
-A crime raises the police level only up to a limit that fits the crime, and it needs a witness. Police cars drive to the place where an officer last saw the player. A timer runs while nobody sees the player, and the record is cleared when it ends.
+A crime raises the police level only up to a limit that fits the crime. An officer who sees it raises the level at once. Without an officer, the closest citizen runs a few metres and phones the police, and the call fails when somebody stops that person.
+
+Police cars drive to the place where an officer last saw the player, and from level two people on the street give them new hints. During a search, officers only see what is in front of them, and they notice an unknown car or a crouching person at a shorter distance. A timer runs while nobody sees the player. It runs slowly until a patrol car is in the area and faster when the player sits in a car that the police do not know. The record is cleared when it ends.
+
+## Steering
+
+A key is either up or down, so the wheels of the player's car follow a damped spring towards a target angle. The target gets smaller with the square of the speed, close to the angle at which the tyres still hold. In a slide the wheels turn part of the way towards the real direction of travel. The camera turns together with the car, and it ignores small movements of the mouse. In a test at 18 metres per second the largest change of the turning speed fell from 4.5 to 1.5 radians per second squared.
 
 ## Sound
 
