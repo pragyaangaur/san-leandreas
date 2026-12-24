@@ -14,7 +14,7 @@ The map is a city of 13 by 9 blocks between a beach and a range of hills, about 
 
 - **Drive** eight kinds of road vehicle and fly a helicopter. Each wheel has its own suspension and grip, so cars slide, roll over, dent, smoke and explode.
 - **Walk, climb, swim and fight.** There are four guns, a lever and your fists.
-- **Get chased.** Five levels of police attention bring patrol cars, road units and a helicopter. Officers arrest you at low levels and shoot at high ones.
+- **Get chased.** Five levels of police attention bring patrol cars, armed officers and a helicopter. Officers arrest you at low levels and shoot at high ones.
 - **Do nine jobs**, from a parcel delivery to a street race, a car theft, a taxi shift, a gang fight and a flight through rings. The last job opens when the others are done.
 - **Break things.** Lamps, signals, hydrants and bins come loose when you hit them. The sandbox menu spawns vehicles, ramps, walls of crates and pyramids of barrels, and it changes the weather, the hour, gravity and the speed of time.
 - **Collect** 30 gems, visit paint and weapon shops, and listen to three radio stations that are composed as they play.
@@ -29,8 +29,8 @@ The map is a city of 13 by 9 blocks between a beach and a range of hills, about 
 | --- | --- |
 | W A S D, mouse | Walk or drive, look around |
 | F | Get in or out of a vehicle |
-| Shift | Run, or go up in the helicopter |
-| Space | Jump and climb, or pull the handbrake |
+| Shift | Run, or sink in the helicopter |
+| Space | Jump and climb, pull the handbrake, or rise in the helicopter |
 | Left and right mouse button | Shoot and aim |
 | 1 to 6, mouse wheel | Choose a weapon |
 | E | Start a job or use a shop |
