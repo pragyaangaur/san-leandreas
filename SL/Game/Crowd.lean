@@ -80,7 +80,7 @@ def roadAI (i : Nat) (c : Car) (dt : Float) : G Car := do
   let endS := len - halfJ c.bn
   let kind := kindOf c.a c.bn
   let v := c.b.v.dot c.b.fwd
-  let calm := c.role == 1 || c.role == 7
+  let calm := (c.role == 1 || c.role == 7) && c.panic ≤ 0.0
   -- change to the next road once the junction is reached
   if along > endS + 1.0 then
     let n := nextNode c.bn c.c (← rand) none
@@ -113,7 +113,7 @@ def roadAI (i : Nat) (c : Car) (dt : Float) : G Car := do
   if gap < reach then want := fmin want (2.0 * 4.0 * fmax (gap - 1.8) 0.0).sqrt
   let mut c := c
   let stuck := v.abs < 0.6 && !hold && want > 0.0 || (v.abs < 0.6 && gap < 3.0 && !hold)
-  c := { c with stuck := if stuck then c.stuck + dt else 0.0, back := fmax 0.0 (c.back - dt), honk := fmax 0.0 (c.honk - dt) }
+  c := { c with stuck := if stuck then c.stuck + dt else 0.0, back := fmax 0.0 (c.back - dt), honk := fmax 0.0 (c.honk - dt), panic := fmax 0.0 (c.panic - dt) }
   if c.stuck > 3.5 && c.honk ≤ 0.0 && c.b.p.dist s.me.p < 40.0 then
     c := { c with honk := 4.0 + 5.0 * rnd s.seed 4 }
     sound 8 0.4
@@ -124,7 +124,10 @@ def roadAI (i : Nat) (c : Car) (dt : Float) : G Car := do
 def copAI (i : Nat) (c : Car) (dt : Float) : G Car := do
   let s ← get
   let ram := s.heat ≥ 3.0
-  let goal := s.me.p + (if ram then 0.6 else 0.25 : Float) • s.me.v
+  let mv := s.me.v.len
+  -- cars of a group come from both sides instead of queueing behind the player
+  let flank := if mv > 6.0 && c.b.p.distF s.me.p > 7.0 then ((c.id % 3).toFloat - 1.0) * 2.7 else 0.0
+  let goal := s.me.p + (if ram then 0.6 else 0.25 : Float) • s.me.v + flank • s.me.v.flat.norm.cross V3.up
   let dist := c.b.p.distF s.me.p
   let v := c.b.v.dot c.b.fwd
   let e := (s.me.p - c.b.p)
@@ -135,7 +138,13 @@ def copAI (i : Nat) (c : Car) (dt : Float) : G Car := do
   let mut c := { c with back := fmax 0.0 (c.back - dt), stuck := if v.abs < 1.0 && dist > 14.0 then c.stuck + dt else 0.0 }
   if c.stuck > 1.6 then c := { c with back := 1.2, stuck := 0.0 }
   if direct then
-    let mv := s.me.v.len
+    -- from level four the second officer shoots out of the window
+    if s.heat ≥ 4.0 && s.inCar != 0 && c.crew > 0 && dist < 34.0 && (← rand) < dt * 2.4 then
+      let o := c.b.p + (0.75 : Float) • c.b.up + (1.2 : Float) • c.b.fwd
+      let d := (s.me.p + ⟨0, 0.6, 0⟩ - o).norm + (0.05 : Float) • (⟨← randR (-1) 1, ← randR (-0.5) 0.5, ← randR (-1) 1⟩ : V3)
+      sound 0 (0.5 * sat (1.2 - dist / 60.0))
+      puff { p := o + 0.4 • d, v := c.b.v, life := 0.05, r0 := 0.35, r1 := 0.2, c := ⟨9, 6, 2.4⟩, kind := 1 }
+      bullet o d.norm 7.0 70 c.id false o
     let stop := s.inCar == 0 && dist < 13.0
     let chase := if ram then 10.0 + dist * 0.7 + mv else if dist < 11.0 then fmax 0.0 (mv - 1.0) else 5.0 + dist * 0.5 + mv
     let speed := if stop then 0.0 else if s.inCar != 0 && mv < 3.0 && dist < 12.0 then 0.0 else fmin chase (26.0 + 4.5 * s.heat)
@@ -212,6 +221,21 @@ def stepPed (i : Nat) (dt : Float) : G Unit := do
   | .idle =>
     if p.role == 2 && p.p.dist me < 34.0 then p := { p with act := .chase, t := 0.0 }
     if p.role == 0 && p.t > 4.0 then p := { p with act := .walk }
+  | .hands =>
+    -- the gun of the player keeps this person here, and `held` counts the time
+    p := { p with yaw := dampA p.yaw (yawOf (me - p.p)) 8.0 dt }
+    if p.held > 1.5 && !p.robbed then
+      drop (p.p + (0.8 : Float) • (me - p.p).flat.norm) 0 (30 + (← randN 90))
+      sound 3 0.4
+      p := { p with robbed := true, act := .flee, t := 0.0, goal := me }
+      modify fun s => { s with peds := s.peds.set! i p }
+      crime 0.5 2.4
+    else if p.t > 0.35 then p := { p with act := .flee, t := 0.0, goal := me }
+  | .phone =>
+    -- first some distance, then the call
+    if p.t < 1.4 then want := (4.4 : Float) • (p.p - p.goal).flat.norm
+    else p := { p with yaw := dampA p.yaw (yawOf (p.goal - p.p)) 6.0 dt }
+    if s.tipId != p.id then p := { p with act := .flee, t := 0.0 }
   | .cower => if p.t > 9.0 then p := { p with act := .flee, t := 0.0 }
   | .flee =>
     let e := (p.p - p.goal).flat.norm
@@ -246,7 +270,10 @@ def stepPed (i : Nat) (dt : Float) : G Unit := do
         if p.cool ≤ 0.0 && p.aim > 0.95 then
           fire := true
           p := { p with cool := if p.gun == 2 then 0.16 + (if p.id % 7 == (s.time * 1.3).toUInt32.toNat % 7 then 0.9 else 0.0) else 0.8 }
-      else p := { p with aim := approach p.aim 0.0 (dt * 3.0) }
+      else
+        -- at low levels the officers only point their guns
+        let warn := p.role == 1 && p.gun > 0 && !lost && see && l < 13.0
+        p := { p with aim := approach p.aim (if warn then 1.0 else 0.0) (dt * 3.0), walkT := if warn then Float.atan2 (me.y - p.p.y) l else p.walkT, yaw := if warn then dampA p.yaw (yawOf e) 9.0 dt else p.yaw }
       if !armed && l < 1.5 && s.inCar == 0 && p.role == 2 && p.cool ≤ 0.0 then
         p := { p with cool := 1.0, punch := 0.01 }
         hurtMe 8.0 (2.0 • e.norm)
@@ -281,6 +308,8 @@ def stepPed (i : Nat) (dt : Float) : G Unit := do
             sound 7 0.8
             let was := p.act == .down
             p := { p with p := p.p + ⟨0, 0.1, 0⟩, v := 0.85 • c.b.v + ⟨0, 1.6 + v * 0.16, 0⟩, act := .down, fall := if was then p.fall else 0.05, t := 0.0, hp := p.hp - dmg }
+            modify fun s => { s with peds := s.peds.set! i p }
+            if p.hp ≤ 0.0 && !was then loot p
             if mine && !was then
               if p.role == 1 then (if p.hp ≤ 0.0 then crime 0.7 5.0 else crime 0.4 3.6) else if p.role == 0 then (if p.hp ≤ 0.0 then crime 0.55 3.4 else crime 0.25 2.4)
   modify fun s => { s with peds := s.peds.set! i p }
@@ -402,6 +431,15 @@ def spikes (dt : Float) : G Unit := do
       -- the strip closes the lanes of the player, and the other side stays open
       let q : V3 := (⟨p.x, y, p.z⟩ : V3) + (2.4 : Float) • d.cross V3.up
       let id ← spawnCar 5 ((⟨p.x, y, p.z⟩ : V3) + (5.6 : Float) • d.cross V3.up + (4.0 : Float) • d) (yawOf (d.cross V3.up)) 3
+      -- from level four a second car and two officers close the other side
+      if s.heat ≥ 4.0 then
+        let r := d.cross V3.up
+        let id2 ← spawnCar 5 ((⟨p.x, y, p.z⟩ : V3) - (3.6 : Float) • r + (5.0 : Float) • d) (yawOf (-r)) 3
+        modify fun s => { s with cars := s.cars.map fun c => if c.id == id2 then { c with crew := 0, d := { hand := true, brake := 1.0 } } else c }
+        for x in [-6.4, 2.0] do
+          let q := (⟨p.x, y, p.z⟩ : V3) + (x : Float) • r + (7.0 : Float) • d
+          let pid ← freshId
+          modify fun s => { s with peds := s.peds.push (Person.cop pid q (yawOf (-d)) 2) }
       modify fun s => { s with spikeT := 24.0 - 2.0 * s.heat, spikes := s.spikes.push (q, d, 0.0), cars := s.cars.map fun c => if c.id == id then { c with crew := 2, stuck := 0.0 } else c }
   for (p, d, _) in (← get).spikes do
     for i in [0:(← get).cars.size] do
@@ -417,24 +455,43 @@ def police (dt : Float) : G Unit := do
   -- seen by an officer or a patrol car?
   let me := s.me.p
   let mut see := false
+  -- While they search, they only see what is in front of them. A car that they do not look for and a crouching person are harder to notice.
+  let hidden := !s.spot && s.inCar != 0 && s.inCar != s.known
+  let sight := if s.spot then 1.0 else if hidden then 0.32 else if s.inCar == 0 && s.me.crouch > 0.5 then 0.55 else 0.85
+  let faces := fun (e : V3) (f : V3) => s.spot || e.len < 7.0 || e.flat.norm.dot f.flat.norm > 0.45
   for p in s.peds do
-    if p.role == 1 && p.act != .down && p.act != .sit && p.p.dist me < 60.0 && !see then
+    if p.role == 1 && p.act != .down && p.act != .sit && p.p.dist me < 60.0 * sight && !see then
       let e := me - p.p
-      let t ← Map.rayBoxes (p.p + ⟨0, 1.5, 0⟩) e.norm e.len
-      if t ≥ e.len - 0.8 then see := true
+      if faces e (dirY p.yaw) then
+        let t ← Map.rayBoxes (p.p + ⟨0, 1.5, 0⟩) e.norm e.len
+        if t ≥ e.len - 0.8 then see := true
   for c in s.cars do
-    if c.role == 3 && !c.dead && c.b.p.dist me < 75.0 then
+    if c.role == 3 && !c.dead && c.b.p.dist me < 75.0 * sight && !see then
       let e := me - c.b.p
-      let t ← Map.rayBoxes (c.b.p + ⟨0, 0.9, 0⟩) e.norm e.len
-      if t ≥ e.len - 0.6 then see := true
+      if faces e c.b.fwd then
+        let t ← Map.rayBoxes (c.b.p + ⟨0, 0.9, 0⟩) e.norm e.len
+        if t ≥ e.len - 0.6 then see := true
   if let some (p, _, _) := s.chop then
     if p.distF me < 60.0 && n ≥ 4.0 then see := true
-  modify fun s => { s with spot := see && n ≥ 1.0 }
+  modify fun s => { s with spot := see && n ≥ 1.0, known := if see then s.inCar else s.known }
+  -- a call to the police takes a few seconds and ends when somebody stops the witness
+  if s.tipId != 0 then
+    match s.peds.find? (·.id == s.tipId) with
+    | some w =>
+      if w.act != .phone then
+        modify fun s => { s with tipId := 0 }
+        World.say "The witness dropped the phone." 3
+      else if w.t > 6.0 || n ≥ 1.0 then
+        let to := fmin s.tipCap (if s.tipK ≥ 1.1 then 2.0 else 1.0)
+        modify fun s => { s with tipId := 0, heat := fmax s.heat to, seen := fmax s.seen (6.0 + 5.0 * to), lastSeen := s.tipAt, copT := if n ≥ 1.0 then s.copT else 3.0,
+                                 peds := s.peds.map fun q => if q.id == w.id then { q with act := .flee, t := 0.0, robbed := true } else q }
+        if n < 1.0 then World.say "The police know about it. They are on their way." 4
+    | none => modify fun s => { s with tipId := 0 }
   if n ≥ 1.0 then
     if see then modify fun s => { s with seen := 6.0 + 5.0 * n, lastSeen := me }
     else
-      -- hiding far from the last sighting works twice as fast
-      let far := me.distF s.lastSeen > 110.0
+      -- hiding far from the last sighting or in another car works twice as fast
+      let far := me.distF s.lastSeen > 110.0 || hidden
       modify fun s => { s with seen := s.seen - (if far then 2.0 * dt else dt) }
       if (← get).seen ≤ 0.0 then
         modify fun s => { s with heat := 0.0, seen := 0.0 }

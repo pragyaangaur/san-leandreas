@@ -13,18 +13,40 @@ def sparks (p n : V3) (k : Nat) : G Unit := do
     let w : V3 := ⟨← randR (-1) 1, ← randR (-0.4) 1, ← randR (-1) 1⟩
     puff { p, v := 3.0 • (n + w), life := ← randR 0.15 0.45, r0 := 0.05, r1 := 0.015, c := ⟨9, 5, 1.6⟩, a := 1, kind := 1, grav := 9 }
 
-/-- Add to the police record of the player. `cap` is the highest level that this kind of crime can reach, so a stolen car never brings a helicopter. The first level needs a witness, and an officer who sees the crime counts double. -/
+/-- Add to the police record of the player. `cap` is the highest level that this kind of crime can reach, so a stolen car never brings a helicopter. An officer who sees the crime counts double. Without one, a citizen has to phone the police first, and the player can stop that call. -/
 def crime (k cap : Float) (loud : Bool := false) : G Unit := modify fun s =>
   if s.noHeat || s.over > 0.0 || k ≤ 0.0 then s else
   let me := s.me.p
   let officer := s.peds.any (fun p => p.role == 1 && p.act != .down && p.p.dist me < 60.0) || s.cars.any (fun c => c.role == 3 && !c.dead && c.b.p.dist me < 60.0)
-  let witness := loud || officer || s.peds.any (fun p => p.role == 0 && p.act != .down && p.p.dist me < 45.0) || s.cars.any (fun c => c.role == 1 && c.b.p.dist me < 40.0)
-  if !witness then s else
-  let k := if officer then 2.0 * k else k
   let h := s.heat
-  let to := if h < 1.0 then (if h + k ≥ 0.5 then 1.0 else h + k) else h + 0.8 * k / (1.0 + 0.35 * h)
-  let to := fmax h (fmin to (fmin cap 5.0))
-  { s with heat := to, seen := fmax s.seen (6.0 + 5.0 * to), lastSeen := if h < 1.0 || officer then me else s.lastSeen, copT := if h < 1.0 && to ≥ 1.0 then 4.0 else s.copT }
+  let k := if officer then 2.0 * k else k
+  let raised : World :=
+    let to := if h < 1.0 then (if h + k ≥ 0.5 then 1.0 else h + k) else h + 0.8 * k / (1.0 + 0.35 * h)
+    let to := fmax h (fmin to (fmin cap 5.0))
+    { s with heat := to, seen := fmax s.seen (6.0 + 5.0 * to), lastSeen := if h < 1.0 || officer then me else s.lastSeen, known := if h < 1.0 || officer then s.inCar else s.known, copT := if h < 1.0 && to ≥ 1.0 then 4.0 else s.copT }
+  let near := fun (r : Float) => s.peds.any (fun p => p.role == 0 && p.act != .down && p.p.dist me < r) || s.cars.any (fun c => c.role == 1 && c.b.p.dist me < r)
+  if officer || loud then raised
+  else if h ≥ 1.0 then (if near 45.0 then raised else s)
+  else if s.tipId != 0 then { s with tipK := s.tipK + k, tipCap := fmax s.tipCap cap }
+  else
+    let (w, _) := s.peds.foldl (init := ((0, 45.0) : Nat × Float)) fun (b : Nat × Float) q =>
+      let d := q.p.dist me
+      if q.role == 0 && !q.robbed && (q.act == .walk || q.act == .idle || q.act == .flee || q.act == .cower) && d > 5.0 && d < b.2 then (q.id, d) else b
+    if w != 0 then
+      { s with tipId := w, tipK := k, tipCap := cap, tipAt := me, note := "A witness is calling the police", noteT := 4.0,
+               peds := s.peds.map fun q => if q.id == w then { q with act := .phone, t := 0.0, goal := me } else q }
+    else if near 40.0 then raised else s
+
+/-- leave money or a weapon on the ground -/
+def drop (p : V3) (kind n : Nat) : G Unit := modify fun s =>
+  { s with drops := (if s.drops.size ≥ 40 then s.drops.eraseIdxIfInBounds 0 else s.drops).push { p, kind, n } }
+
+/-- what a beaten person leaves behind -/
+def loot (p : Ped) : G Unit := do
+  if p.robbed || p.role == 3 then return
+  let a ← randR (-0.7) 0.7
+  drop (p.p + ⟨a, 0, 0.6⟩) 0 ((if p.role == 0 then 8 else 25) + (← randN 40))
+  if p.gun != 0 then drop (p.p + ⟨-a, 0, -0.5⟩) (if p.role == 2 && p.gun == 2 then 6 else p.gun) (if p.gun == 1 then 14 else 32)
 
 def addJunk (kind : UInt32) (p : V3) (yaw scale : Float) (v w col : V3) (keep : Bool) : G Unit := do
   -- half sizes and mass of each kind of object
@@ -45,14 +67,13 @@ def hurtPed (i : Nat) (dmg : Float) (push : V3) (mine : Bool) : G Unit := do
   if p.act == .down && p.hp ≤ 0.0 then return
   let hp := p.hp - dmg
   let heavy := push.len > 2.6 || hp ≤ 0.0
-  let p' := { p with hp, v := if heavy then push else p.v, t := 0.0,
+  let p' := { p with hp, cool := fmax p.cool 0.45, v := if heavy then push else p.v, t := 0.0,
                      act := if heavy then .down else if p.role == 0 then .flee else .chase, fall := if heavy then 0.05 else p.fall }
   set { s with peds := s.peds.set! i p' }
   if mine then
     if p.role == 1 then (if hp ≤ 0.0 then crime 0.7 5.0 else crime 0.25 3.6) else if p.role == 0 then (if hp ≤ 0.0 then crime 0.6 3.5 else crime 0.25 2.4)
-    if hp ≤ 0.0 && p.role != 3 then
-      let gain := if p.role == 1 then 40 else 15
-      modify fun s => { s with cash := s.cash + gain, cashShow := 3.0 }
+    if hp ≤ 0.0 then modify fun s => { s with hitmark := 0.36, hitKind := 2 }
+  if hp ≤ 0.0 && p.hp > 0.0 then loot p
 
 def hurtMe (dmg : Float) (push : V3) : G Unit := do
   let s ← get
@@ -199,7 +220,7 @@ def bullet (o d : V3) (dmg max : Float) (skip : Nat) (mine : Bool) (from' : V3) 
     let c := (← get).cars[i]!
     if c.role == 2 then hurtMe (dmg * 0.35) V3.zero
     hurtCar i (dmg * 0.55) mine
-    if mine then modify fun s => { s with hitmark := 0.18 }
+    if mine then modify fun s => { s with hitmark := 0.18, hitKind := 0 }
     if mine && c.role != 0 && c.role != 6 && c.role != 5 && c.role != 7 then crime (if c.role == 3 then 0.3 else 0.15) (if c.role == 3 then 3.6 else 2.2)
     -- a bullet near a wheel bursts the tyre
     if c.shape != 8 then
@@ -212,8 +233,8 @@ def bullet (o d : V3) (dmg max : Float) (skip : Nat) (mine : Bool) (from' : V3) 
     let q := (← get).peds[i]!
     let head := p.y > q.p.y + 1.5
     smoke p (0.5 • d) 3 0.05 0.32 0.45 0.6 ⟨0.35, 0.03, 0.03⟩
-    if mine then modify fun s => { s with hitmark := 0.18 }
-    hurtPed i (if head then dmg * 2.6 else dmg) ((dmg * 0.05) • d) mine
+    if mine then modify fun s => { s with hitmark := 0.2, hitKind := if head then 1 else 0 }
+    hurtPed i (if head then dmg * (if mine then 4.0 else 2.6) else dmg) ((dmg * 0.05) • d) mine
   | .me => hurtMe dmg ((dmg * 0.04) • d)
   | .junk i =>
     sparks p (-d) 3
@@ -221,11 +242,20 @@ def bullet (o d : V3) (dmg max : Float) (skip : Nat) (mine : Bool) (from' : V3) 
     modify fun s => { s with junk := s.junk.set! i { j with hp := j.hp - dmg, rest := 0, b := j.b.hit (p - j.b.p) ((dmg * 2.0) • d) } }
 
 /-- damage, time between shots, spread, bullets, range -/
-def guns : Array (Float × Float × Float × Nat × Float) := #[(18, 0.45, 0, 0, 1.6), (26, 0.24, 0.007, 1, 160), (19, 0.095, 0.017, 1, 190), (13, 0.78, 0.055, 9, 60), (0, 1.25, 0, 0, 400), (0, 0.3, 0, 0, 40)]
-def gunNames : Array String := #["FISTS", "PISTOL", "RIFLE", "SCATTER", "ROCKET", "LEVER"]
+def guns : Array (Float × Float × Float × Nat × Float) := #[(18, 0.45, 0, 0, 1.6), (26, 0.24, 0.007, 1, 160), (19, 0.095, 0.017, 1, 190), (13, 0.78, 0.055, 9, 60), (0, 1.25, 0, 0, 400), (0, 0.3, 0, 0, 40), (13, 0.062, 0.028, 1, 110), (95, 1.05, 0.001, 1, 600)]
+def gunNames : Array String := #["FISTS", "PISTOL", "RIFLE", "SCATTER", "ROCKET", "LEVER", "BUZZER", "LONGSHOT"]
+/-- bullets in one magazine, seconds to change it, and how far a shot lifts the view -/
+def magSize : Array Nat := #[0, 12, 30, 6, 1, 0, 32, 5]
+def loadTime : Array Float := #[0, 1.1, 1.7, 2.1, 1.9, 0, 1.4, 2.3]
+def kick : Array Float := #[0, 0.020, 0.011, 0.055, 0.05, 0, 0.008, 0.075]
+/-- weapons that work from a car window -/
+def oneHand (g : Nat) : Bool := g == 1 || g == 2 || g == 6
 
 /-- people nearby run away from a loud noise -/
 def scare (p : V3) (r : Float) : G Unit := modify fun s =>
-  { s with peds := s.peds.map fun q => if q.role == 0 && q.act != .down && q.act != .sit && q.p.dist p < r
+  { s with
+    -- drivers close to it step on the gas
+    cars := s.cars.map fun c => if c.role == 1 && c.b.p.dist p < r * 0.8 then { c with panic := 7.0 } else c
+    peds := s.peds.map fun q => if q.role == 0 && q.act != .down && q.act != .sit && q.act != .phone && q.p.dist p < r
       then { q with act := if q.id % 5 == 0 then .cower else .flee, t := 0, goal := p } else q }
 end Fight

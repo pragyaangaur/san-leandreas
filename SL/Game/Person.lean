@@ -89,6 +89,12 @@ def pose (p : Ped) (time : Float) : Array Quat × Quat × Float := Id.run do
     y := -0.46
     ll := rx (-1.75); rl := rx (-1.6); lk := rx 2.1; rk := rx 2.0; lf := rx (-0.3); rf := rx (-0.3)
     chest := rx 0.75; head := rx 0.5; la := (rx (-2.3)).mul (rz (-0.4)); ra := (rx (-2.3)).mul (rz 0.4); le := rx (-1.5); re := rx (-1.5)
+  | .hands =>
+    let q := 0.05 * (time * 9.0 + p.id.toFloat).sin
+    la := (rx (-2.55 + q)).mul (rz 0.35); ra := (rx (-2.55 - q)).mul (rz (-0.35)); le := rx (-0.75); re := rx (-0.75)
+    chest := rx (-0.04); head := rx 0.10; ll := rz 0.05; rl := rz (-0.06); lk := rx 0.12; rk := rx 0.10
+  | .phone =>
+    ra := (rx (-0.75)).mul (rz (-0.30)); re := (rx (-2.35)).mul (ry 0.25); head := (rx 0.06).mul (rz (-0.10))
   | .down =>
     let f := p.fall
     root := rx (-f * pi * 0.5)
@@ -97,6 +103,11 @@ def pose (p : Ped) (time : Float) : Array Quat × Quat × Float := Id.run do
     la := (rx (-2.4 * u - 0.3)).mul (rz (0.9)); ra := (rx (-2.0 * u)).mul (rz (-1.1)); le := rx (-0.5); re := rx (-0.8 * u - 0.2)
     ll := rx (-0.7 * u - 0.1); rl := rx (-0.25); lk := rx (0.9 * u + 0.25); rk := rx (0.5); chest := rx (-0.12 * u); head := rx (-0.3 * u)
   | _ => pure ()
+  if p.load > 0.0 && p.act != .sit then
+    -- the left hand goes down to the belt and comes back with a magazine
+    let a := (p.load * pi).sin
+    la := (rx (-0.75 + 0.55 * a)).mul (rz (-0.28 + 0.35 * a)); le := rx (-1.45 + 0.55 * a)
+    ra := (rx (-0.70)).mul (rz 0.05); re := rx (-1.05); head := rx (0.22 * a)
   if p.punch > 0.0 then
     let a := (p.punch * pi).sin
     let e := rx (-1.45 * a - 0.5)
@@ -130,11 +141,11 @@ def draw (s : R.Stage) (p : Ped) (base : Quat) (dt time : Float) : BaseIO Unit :
     R.rows (s.bones + 16 + (row * 40 + k.toUInt32 * 3) * 16) (r.rot ⟨1, 0, 0⟩) (r.rot ⟨0, 1, 0⟩) (r.rot ⟨0, 0, 1⟩) o
   let d := dt * p.v
   R.add s (R.pedL + p.style.toUInt32) V3.zero V3.zero V3.zero p.p V3.zero p.skin.toFloat p.top.toFloat p.leg.toFloat p.hair.toFloat row.toFloat d.x d.y d.z
-  if p.gun > 0 && p.act != .sit && p.act != .down && p.act != .cower && !p.swim then
+  if p.gun > 0 && p.act != .hands && p.act != .phone && p.act != .sit && p.act != .down && p.act != .cower && !p.swim then
     let r := rots[6]!
     let hand := poss[6]! + r.rot (⟨-0.312, 0.835, 0.045⟩ - Human.joints[6]!)
     let w := r.mul (rx (pi * 0.5))
     let m := if p.gun == 1 then Props.pistol else if p.gun == 4 then Props.tube else Props.rifle
-    if p.gun < 5 then R.add s m.toUInt32 (w.rot ⟨1, 0, 0⟩) (w.rot ⟨0, 1, 0⟩) (w.rot ⟨0, 0, 1⟩) hand d 1 1 1 0 0 0 1 0
+    if p.gun != 5 then R.add s m.toUInt32 (w.rot ⟨1, 0, 0⟩) (w.rot ⟨0, 1, 0⟩) (w.rot ⟨0, 0, 1⟩) hand d 1 1 1 0 0 0 1 0
 
 end Person
