@@ -57,7 +57,7 @@ def cheat (u : UInt32) : BaseIO Unit := do
                    cars := g.cars.map fun c => if c.id == g.jobCar && c.role == 5 then { c with hp := 0, fire := 0.05 } else c, lastJump := 40 }
 def heat (h hp : Float) : BaseIO Unit := do
   let g ← rootTake 0
-  rootPut { g with heat := h, seen := 20, lastSeen := g.me.p, me := { g.me with hp } }
+  rootPut { g with heat := h, seen := 20, lastSeen := g.me.p, known := g.inCar, me := { g.me with hp } }
 
 /-- for tests: which jobs count as done -/
 def story (bits : UInt32) : BaseIO Unit := do
@@ -68,6 +68,11 @@ def story (bits : UInt32) : BaseIO Unit := do
 def peek (k : UInt32) : BaseIO Float := do
   let g ← rootTake 0
   let car := (g.carIdx g.inCar).map fun i => g.cars[i]!
+  -- the closest citizen on foot, for tests
+  let (near, _) := g.peds.foldl (init := ((none, 1e9) : Option Ped × Float)) fun (b : Option Ped × Float) q =>
+    let d := q.p.dist g.me.p
+    if q.role == 0 && q.act != .down && q.act != .sit && d < b.2 then (some q, d) else b
+  let who := g.peds.find? (·.id == g.tipId)
   let r := match k.toNat with
     | 0 => g.me.p.x | 1 => g.me.p.y | 2 => g.me.p.z | 3 => g.me.v.len | 4 => g.me.hp | 5 => g.heat
     | 6 => g.cars.size.toFloat | 7 => g.peds.size.toFloat | 8 => g.junk.size.toFloat | 9 => g.inCar.toFloat
@@ -82,7 +87,9 @@ def peek (k : UInt32) : BaseIO Float := do
     | 37 => car.elim 0 (·.gear.toFloat) | 38 => car.elim 0 (·.rpm) | 39 => car.elim 0 (·.turbo) | 40 => car.elim 0 (·.flats.toFloat) | 41 => if g.spot then 1 else 0 | 42 => g.seen | 43 => car.elim 0 (·.slip)
     | 44 => (g.cars.filter fun c => c.role == 3 && c.b.p.dist g.me.p < 40.0).size.toFloat | 45 => g.spikes.size.toFloat | 46 => if g.scene then 1 else 0 | 47 => g.susp | 48 => g.done.toFloat | 49 => g.count | 50 => g.retryT
     | 51 => g.tipId.toFloat | 52 => g.drops.size.toFloat | 53 => (g.mag.getD g.gun 0).toFloat | 54 => car.elim 0 (·.steer) | 55 => g.reload | 56 => g.robT | 57 => g.nades.toFloat | 58 => g.aimAt.toFloat | 59 => g.gun.toFloat | 60 => (g.peds.filter fun p => p.act == .hands).size.toFloat
-    | _ => 0
+    | 61 => near.elim 0 (·.p.x) | 62 => near.elim 0 (·.p.z) | 63 => who.elim 0 (·.p.x) | 64 => who.elim 0 (·.p.z) | 65 => near.elim 0 (·.held) | 66 => near.elim 0 (·.p.y)
+    | 67 => (g.peds.filter fun p => p.role == 2 && p.act != .down).size.toFloat | 68 => (g.cars.filter (·.panic > 0.0)).size.toFloat | 69 => g.known.toFloat | 70 => g.rockets.size.toFloat
+    | n => if n ≥ 100 then (let p := Jobs.tills.getD ((n - 100) / 2) V3.zero; if n % 2 == 0 then p.x else p.z) else 0
   rootPut g
   return r
 end Export

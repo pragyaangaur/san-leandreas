@@ -698,7 +698,39 @@ def hills : P Unit := do
 /-- Wind turbine towers on the western ridge. The rotors turn, so the renderer draws them. -/
 def turbines : Array (Float × Float) := #[(-640, -900), (-760, -980), (-560, -1060), (-860, -860), (-700, -1160), (-500, -1220)]
 def turbineH : Float := 58.0
+/-- street kiosks: the place where the clerk stands, on the pavement of these crossings -/
+def kiosks : Array V3 := #[(5, 3, 20.0), (7, 4, 60.0), (3, 5, 20.0), (8, 6, 65.0), (10, 5, 20.0), (5, 7, 60.0)].map fun ((i, j, dz) : Nat × Nat × Float) => ⟨xs[i]! + 9.8, B0, zs[j]! + dz⟩
+
+/-- A small stand with a counter towards the road, shelves behind the clerk and a striped roof. -/
+def kiosk (p : V3) (k : Nat) : P Unit := do
+  let x := p.x; let y := p.y; let z := p.z
+  solid (x - 0.85) z 0.28 1.25 (y - 0.5) (y + 1.05) 0
+  solid (x + 0.80) z 0.10 1.25 (y - 0.5) (y + 2.4) 0
+  let c := (#[rgb 206 60 48, rgb 40 110 160, rgb 40 140 96] : Array UInt32)[k % 3]!
+  let w := rgb 244 240 228
+  geo x z do
+    bx (x - 0.85) y z 0.25 1.0 1.25 c (Mat.plain 150 0)
+    bx (x - 0.87) (y + 1.0) z 0.33 0.05 1.32 (rgb 150 104 66) Mat.wood
+    bx (x + 0.80) y z 0.05 2.35 1.25 w (Mat.plain 170 0)
+    for s in [1.22, -1.22] do
+      bx (x - 1.05) y (z + s) 0.035 2.35 0.035 Props.steel (Mat.plain 110 160)
+      bx (x + 0.60) y (z + s) 0.20 2.35 0.03 w (Mat.plain 170 0)
+    for i in [0:8] do bx (x - 0.18) (y + 2.35) (z - 1.225 + i.toFloat * 0.35) 1.30 0.09 0.175 (if i % 2 == 0 then c else w) (Mat.plain 170 0)
+    bx (x - 1.44) (y + 2.10) z 0.03 0.30 1.40 c (Mat.plain 170 0)
+    -- a lamp under the roof
+    bx (x - 0.2) (y + 2.28) z 0.08 0.05 0.8 (rgb 255 226 170) (Mat.glow 70 10)
+    -- goods on three shelves, and the till
+    for r in [0:3] do
+      let q := y + 0.75 + r.toFloat * 0.5
+      bx (x + 0.62) q z 0.14 0.03 1.2 (rgb 150 104 66) Mat.wood
+      for i in [0:9] do
+        let g := pickC (k * 31 + r * 9 + i).toUInt32 7 #[rgb 226 84 60, rgb 240 190 70, rgb 80 150 200, rgb 90 170 100, rgb 236 232 220]
+        bx (x + 0.62) (q + 0.03) (z - 1.0 + i.toFloat * 0.25) 0.07 (0.16 + 0.14 * rnd (k * 31 + r * 9 + i).toUInt32 8) 0.08 g (Mat.plain 120 0)
+    bx (x - 0.85) (y + 1.05) (z + 0.7) 0.16 0.22 0.2 (rgb 60 64 70) (Mat.plain 110 40)
+    for i in [0:5] do bx (x - 0.92) (y + 1.05) (z - 1.05 + i.toFloat * 0.22) 0.09 0.12 0.09 (pickC (k * 5 + i).toUInt32 9 #[rgb 226 84 60, rgb 240 190 70, rgb 90 170 100]) (Mat.plain 120 0)
+
 def extras : P Unit := do
+  for h : k in [0:kiosks.size] do kiosk kiosks[k] k
   for (x, z) in turbines do
     let y ← terrain x z
     solid x z 1.6 1.6 (y - 2.0) (y + turbineH) 0

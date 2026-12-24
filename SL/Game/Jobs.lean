@@ -280,8 +280,8 @@ def clearThings : G Unit := do
   for (_, _, r) in (← get).ramps do if r != 0 then Mem.storeF32 (r + 24) (-1.0)
   modify fun s => { s with ramps := #[], junk := #[], gone := s.gone.map fun _ => 0.0 }
 
-/-- shops with a till: the clerk stands at these places -/
-def tills : Array V3 := #[X 5 3 9.5 20, X 7 4 9.5 60, X 3 5 9.5 20, X 8 6 9.5 65, X 10 5 9.5 20, X 5 7 9.5 60]
+/-- kiosks with a till: the clerk stands at these places -/
+def tills : Array V3 := City.kiosks
 
 /-- a hold-up: stay close to the clerk while the bag fills -/
 def holdUp (dt : Float) (act : Bool) : G String := do
@@ -308,13 +308,13 @@ def holdUp (dt : Float) (act : Bool) : G String := do
     return s!"FILLING THE BAG   {(fmin 100.0 (t * 10.0)).toUInt32}%"
   if s.inCar != 0 then return ""
   for h : k in [0:tills.size] do
-    if tills[k].distF me < 3.4 then
+    if tills[k].dist me < 3.4 then
       if s.robGone.getD k 0.0 > s.time then return "The till is still empty"
-      if s.gun == 0 || s.gun == 5 then return "Hold a gun to rob this shop"
+      if s.gun == 0 || s.gun == 5 then return "Take a gun in your hand to rob this kiosk"
       if act then
         modify fun s => { s with rob := k + 1, robT := 0.0 }
         sound 7 0.4
-      return "E   HOLD UP THE SHOP"
+      return "E   HOLD UP THE KIOSK"
   return ""
 
 /-- drive or walk into a shop, find gems, start jobs -/
@@ -517,9 +517,9 @@ def draw : G Unit := do
       if p.dist eye < 110.0 then
         let y ← floorY p.x p.z (p.y + 2.0)
         let q := Person.make (k * 13 + 5).toUInt32 (300 + k) ⟨p.x, y, p.z⟩ 0
-        let yaw := if s.me.p.distF p < 12.0 then yawOf (s.me.p - p) else pi * 0.5
+        let yaw := if s.me.p.distF p < 12.0 then yawOf (s.me.p - p) else -pi * 0.5
         Person.draw st { q with yaw, act := if s.rob == k + 1 then .hands else .idle } (Quat.yaw yaw) 0 t
-        if s.robGone.getD k 0.0 < s.time then beacon st eye ⟨p.x, y, p.z⟩ 1.2 ⟨0.25, 0.9, 0.35⟩ t
+        if s.robGone.getD k 0.0 < s.time then beacon st eye ⟨p.x - 2.4, y, p.z⟩ 0.7 ⟨0.25, 0.9, 0.35⟩ t
   for d in s.drops do
     if d.p.dist eye < 70.0 then
       let c := (t * 2.4).cos; let n := (t * 2.4).sin
