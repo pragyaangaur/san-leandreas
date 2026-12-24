@@ -12,14 +12,16 @@ The streets are full of jokes about theorem proving. When you die the screen say
 
 The map is a city of 13 by 9 blocks between a beach and a range of hills, about 1.6 km wide. It has a downtown, a park, a harbour, a pier, suburbs and a mountain road with an observatory.
 
-- **Drive** eight kinds of road vehicle and fly a helicopter. Each wheel has its own suspension and grip, so cars slide, roll over, dent, smoke and explode.
+- **Drive** eight kinds of road vehicle and fly a helicopter. Each wheel has its own suspension and grip, and each vehicle has its own gearbox and driven wheels. Cars slide, roll over, dent, burst their tyres, smoke and explode. Drifts and jumps fill a turbo that you spend with Shift.
 - **Walk, climb, swim and fight.** There are four guns, a lever and your fists.
-- **Get chased.** Five levels of police attention bring patrol cars, armed officers and a helicopter. Officers arrest you at low levels and shoot at high ones.
-- **Do nine jobs**, from a parcel delivery to a street race, a car theft, a taxi shift, a gang fight and a flight through rings. The last job opens when the others are done.
+- **Get chased.** The answer of the police grows with the crime. One car follows you at level 1, spike strips appear at level 3, a helicopter comes at level 4, and eight cars hunt you at level 5. They search the place where they last saw you, and they give up when you stay hidden.
+- **Play a story of 14 jobs in three acts.** Theo comes home to a city where bridges stand because a machine called the Kernel checked their proofs, and Mr. Choice sells forged ones. The jobs open one after another. A panel always says what to do next, gold arrows on the road show the way, and a failed job starts again from its last checkpoint.
 - **Break things.** Lamps, signals, hydrants and bins come loose when you hit them. The sandbox menu spawns vehicles, ramps, walls of crates and pyramids of barrels, and it changes the weather, the hour, gravity and the speed of time.
 - **Collect** 30 gems, visit paint and weapon shops, and listen to three radio stations that are composed as they play.
 
 ![Driving down the Omega Strip in the late afternoon](docs/strip.jpg)
+
+![Omar explains the next job at the docks](docs/crew.jpg)
 
 ![Downtown Mathlib at night](docs/downtown.jpg)
 
@@ -29,11 +31,11 @@ The map is a city of 13 by 9 blocks between a beach and a range of hills, about 
 | --- | --- |
 | W A S D, mouse | Walk or drive, look around |
 | F | Get in or out of a vehicle |
-| Shift | Run, or sink in the helicopter |
+| Shift | Run, use the turbo in a car, or sink in the helicopter |
 | Space | Jump and climb, pull the handbrake, or rise in the helicopter |
 | Left and right mouse button | Shoot and aim |
 | 1 to 6, mouse wheel | Choose a weapon |
-| E | Start a job or use a shop |
+| E | Talk, use a shop, show the next line, or retry a failed job |
 | Tab | Sandbox menu, which also holds the volume and the picture size |
 | M, P | Map, and pause with the full list of controls |
 | C, H, R, X | Camera, horn, radio, crouch |
@@ -66,10 +68,10 @@ More detail is in [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Limits
 
-This is a small project beside a commercial open-world game, and it does not match one. The people are simple, their faces are plain, and there is no voice acting or written story. The list below says what is known to be missing or untested.
+This is a small project beside a commercial open-world game, and it does not match one. The people come from eight body shapes with drawn faces that do not move when they speak, and there is no voice acting. The list below says what is known to be missing or untested.
 
-- All nine jobs were completed from start to finish by a test script that moves the player from target to target with damage repaired. Nobody has yet played every job by hand, so their difficulty is not balanced.
-- The game was measured on one machine, an Apple silicon laptop, in one Chromium browser. It ran at 120 frames per second in a 1280 by 800 window, with the automatic picture size at 75 percent. Weaker graphics hardware, Firefox and Safari are untested.
+- All 14 jobs were completed by test scripts, which mostly move the player from target to target. The jump and the job where you follow a car were also driven by a simple steering script. Nobody has yet played the whole story by hand, so its difficulty is not balanced.
+- The game was measured on one machine, an Apple silicon laptop, in one Chromium browser. It ran at 120 frames per second in a 1280 by 800 window, with the automatic picture size at 75 percent. It keeps the graphics chip busy, so a laptop gets warm. A smaller picture size in the sandbox menu helps. Weaker graphics hardware, Firefox and Safari are untested.
 - Gamepad support is written and has never been tried with a real gamepad. Touch screens are not supported.
 - The sound was checked by measuring its samples for clipping and errors, and nobody has tuned it by ear.
 - Nothing about the game is proved. Lean is used here as a programming language, and the compiler and its runtime have tests and no correctness proof.

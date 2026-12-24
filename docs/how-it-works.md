@@ -27,7 +27,15 @@ The game measures its own frame time and changes the internal picture size to ke
 
 ## Vehicles
 
-A car is a rigid body with four rays for the suspension. Each wheel computes its load and slip, and the grip falls when the tyre slides. Engine speed, gears, damage and lift are part of the same model. Loose objects collide with the world, with cars and with each other, and they go to sleep when they stop.
+A car is a rigid body with four rays for the suspension. Each wheel computes its load and slip, and the grip falls when the tyre slides. All four wheels read the same velocity, because the car would pull to one side if each wheel saw the push of the one before it. A gearbox with five speeds, turbo, damage and burst tyres are part of the same model. Loose objects collide with the world, with cars and with each other, and they go to sleep when they stop.
+
+## Story and jobs
+
+A job is a list of steps in `SL/Game/Story.lean`, such as a conversation, a drive, a race or a chase. `SL/Game/Jobs.lean` plays the current step and decides when it is done. The same step data feeds the task panel, the marker on the screen and the arrows on the road, so they always agree. Steps where the player can fail store a checkpoint with the place and the vehicle.
+
+## Police
+
+A crime raises the police level only up to a limit that fits the crime, and it needs a witness. Police cars drive to the place where an officer last saw the player. A timer runs while nobody sees the player, and the record is cleared when it ends.
 
 ## Sound
 
