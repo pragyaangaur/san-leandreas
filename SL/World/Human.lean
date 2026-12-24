@@ -125,7 +125,7 @@ def build (style : Nat) (work : UInt32) : BaseIO Unit := do
       if a != 0xFFFFFFFF && b != 0xFFFFFFFF && c != 0xFFFFFFFF && d != 0xFFFFFFFF then
         if fl then tri a b c; tri a c d
         else tri a c b; tri a d c
-    if a != ((← loadF32 (at' (x + 1) y z)) < 0.0) then q (← id 0 0 0) (← id 0 1 0) (← id 0 1 1) (← id 0 0 1) (!a)
-    if a != ((← loadF32 (at' x (y + 1) z)) < 0.0) then q (← id 0 0 0) (← id 0 0 1) (← id 1 0 1) (← id 1 0 0) (!a)
-    if a != ((← loadF32 (at' x y (z + 1))) < 0.0) then q (← id 0 0 0) (← id 1 0 0) (← id 1 1 0) (← id 0 1 0) (!a)
+    if a != ((← loadF32 (at' (x + 1) y z)) < 0.0) then q (← id 0 0 0) (← id 0 1 0) (← id 0 1 1) (← id 0 0 1) a
+    if a != ((← loadF32 (at' x (y + 1) z)) < 0.0) then q (← id 0 0 0) (← id 0 0 1) (← id 1 0 1) (← id 1 0 0) a
+    if a != ((← loadF32 (at' x y (z + 1))) < 0.0) then q (← id 0 0 0) (← id 1 0 0) (← id 1 1 0) (← id 0 1 0) a
 end Human
