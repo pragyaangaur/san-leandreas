@@ -37,6 +37,15 @@ def move (x z yaw : Float) : BaseIO Unit := do
 def job (k : UInt32) : BaseIO Unit := do
   let ((), g) ← (Jobs.begin' k.toNat).run (← rootTake 0)
   rootPut g
+/-- for tests: finish off the gang and the car of the job -/
+def cheat (u : UInt32) : BaseIO Unit := do
+  let g ← rootTake 0
+  let ring : Option V3 := match Jobs.current g with | some (_, .rings ..) => (Jobs.goal g).map (·.1) | _ => none
+  let g : World := match ring with
+    | some p => if u == 1 then { g with cars := g.cars.map fun c => if c.id == g.inCar then { c with b := { c.b with p, v := V3.zero } } else c } else g
+    | none => g
+  rootPut { g with peds := g.peds.map fun p => if p.role == 2 then { p with hp := 0, act := .down } else p,
+                   cars := g.cars.map fun c => if c.id == g.jobCar && c.role == 5 then { c with hp := 0, fire := 0.05 } else c, lastJump := 40 }
 def heat (h hp : Float) : BaseIO Unit := do
   let g ← rootTake 0
   rootPut { g with heat := h, seen := 20, me := { g.me with hp } }

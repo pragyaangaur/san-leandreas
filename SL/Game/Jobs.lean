@@ -47,9 +47,9 @@ def list : Array Job := #[
       .clear #[X 12 3 14 30, X 12 3 (-14) 45, X 12 3 11 70, X 12 4 (-12) 25, X 12 4 13 40, X 12 4 (-13) 65, X 12 4 12 85] "Clear the yard",
       .heat 2 "Omar: somebody called the police.",
       .lose "Lose the police"] },
-  { name := "UPPER BOUND", brief := "Fly through the rings", at' := X 3 2 12 40, pay := 1600, steps := #[
-      .take (X 3 1 36 45) 0 8 "Get in the Copterm. SPACE climbs and SHIFT sinks.",
-      .rings #[⟨-330, 60, -190⟩, ⟨-190, 95, -120⟩, ⟨-60, 125, -40⟩, ⟨110, 130, 60⟩, ⟨110, 80, 260⟩, ⟨50, 50, 520⟩, ⟨60, 40, 780⟩, ⟨330, 60, 720⟩, ⟨560, 80, 420⟩, ⟨690, 90, 60⟩, ⟨420, 120, -260⟩, ⟨250, 165, -640⟩, ⟨110, 185, -1040⟩] "Fly through the rings" 190] },
+  { name := "UPPER BOUND", brief := "Fly through the rings", at' := X 6 5 12 70, pay := 1600, steps := #[
+      .take ⟨-34, 3.15, 246⟩ 0 8 "Get in the Copterm. SPACE climbs and SHIFT sinks.",
+      .rings #[⟨-60, 50, 130⟩, ⟨-190, 95, 0⟩, ⟨-120, 125, -160⟩, ⟨-10, 135, -60⟩, ⟨110, 130, 60⟩, ⟨110, 80, 260⟩, ⟨50, 50, 520⟩, ⟨60, 40, 780⟩, ⟨330, 60, 720⟩, ⟨560, 80, 420⟩, ⟨690, 90, 60⟩, ⟨420, 120, -260⟩, ⟨250, 165, -640⟩, ⟨110, 185, -1040⟩] "Fly through the rings" 190] },
   { name := "THE BIG PROOF", brief := "Everything you have proved so far", at' := X 8 4 12 (-30), pay := 10000, steps := #[
       .say "Vera: the last lemma sits in a safe at the docks. The Junk Theorems have it.",
       .clear #[X 12 6 14 30, X 12 6 (-14) 45, X 12 6 11 70, X 12 7 (-12) 25, X 12 7 13 40, X 12 7 (-13) 65, X 12 7 12 85, X 12 7 (-12) 95, X 12 6 12 95] "Take the safe from the gang",

@@ -113,7 +113,7 @@ def crash (i : Nat) (h : Float) (at_ : V3) (mine : Bool) : G Unit := do
     sound 2 (near * sat (h / 14.0))
     if h > 4.0 then
       sparks at_ ⟨0, 0.6, 0⟩ (h * 1.2).toUInt32.toNat
-      hurtCar i ((h - 4.0) * 2.3) mine
+      hurtCar i ((h - 4.0) * 1.8) mine
     if c.role == 2 then
       modify fun s => { s with shake := fmin 1.2 (s.shake + h * 0.03) }
       if h > 14.0 then hurtMe ((h - 14.0) * 1.1) V3.zero

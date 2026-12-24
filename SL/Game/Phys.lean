@@ -209,7 +209,7 @@ def heliStep (c : Car) (dt grav : Float) : BaseIO (Car × Float) := do
   let climb := c.d.gas * 11.0
   let lift := if rp < 0.7 then 0.0 else if !live && c.d.gas ≤ 0.0 then 4.0 else 9.81 * grav + 1.9 * (climb - b.v.y)
   let lift := clampF lift 0.0 24.0
-  let v := b.v + dt • (lift • (⟨u.x * 1.25, 1.0, u.z * 1.25⟩ : V3) + (⟨0, -9.81 * grav, 0⟩ : V3))
+  let v := b.v + dt • (lift • (⟨u.x * 2.1, 1.0, u.z * 2.1⟩ : V3) + (⟨0, -9.81 * grav, 0⟩ : V3))
   let v := ⟨v.x * (1.0 - 0.23 * dt), v.y, v.z * (1.0 - 0.23 * dt)⟩
   b := { b with v := v, w := w }
   b := { b with p := b.p + dt * b.v, q := b.q.integrate b.w dt }
