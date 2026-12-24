@@ -276,7 +276,7 @@ def world (dt : Float) (act : Bool) : G String := do
           if s.cash < 200 then sound 9 0.4 else
           let col := Crowd.paints[(← randN Crowd.paints.size)]!
           sound 5 0.8
-          modify fun s => { s with cash := s.cash - 200, cashShow := 4, heat := 0, seen := 0, cars := s.cars.map fun c => if c.id == s.inCar then { c with hp := 100, fire := 0, col } else c }
+          modify fun s => { s with cash := s.cash - 200, cashShow := 4, heat := 0, seen := 0, cars := s.cars.map fun c => if c.id == s.inCar then { c with hp := 100, fire := 0, flats := 0, turbo := 1, col } else c }
           say "Good as new. The police lost your trail."
       if kind == 1 && s.inCar == 0 then
         hint := "E   AMMO AND ARMOUR   $150"

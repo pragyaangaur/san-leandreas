@@ -13,9 +13,18 @@ def sparks (p n : V3) (k : Nat) : G Unit := do
     let w : V3 := ⟨← randR (-1) 1, ← randR (-0.4) 1, ← randR (-1) 1⟩
     puff { p, v := 3.0 • (n + w), life := ← randR 0.15 0.45, r0 := 0.05, r1 := 0.015, c := ⟨9, 5, 1.6⟩, a := 1, kind := 1, grav := 9 }
 
-/-- add to the police record of the player -/
-def crime (k : Float) : G Unit := modify fun s =>
-  if s.noHeat || s.over > 0.0 then s else { s with heat := fmin 5.0 (fmax s.heat (if s.heat < 1.0 then (if k ≥ 0.25 then 1.0 else s.heat + k) else s.heat + k)), seen := fmax s.seen 6.0 }
+/-- Add to the police record of the player. `cap` is the highest level that this kind of crime can reach, so a stolen car never brings a helicopter. The first level needs a witness, and an officer who sees the crime counts double. -/
+def crime (k cap : Float) (loud : Bool := false) : G Unit := modify fun s =>
+  if s.noHeat || s.over > 0.0 || k ≤ 0.0 then s else
+  let me := s.me.p
+  let officer := s.peds.any (fun p => p.role == 1 && p.act != .down && p.p.dist me < 60.0) || s.cars.any (fun c => c.role == 3 && !c.dead && c.b.p.dist me < 60.0)
+  let witness := loud || officer || s.peds.any (fun p => p.role == 0 && p.act != .down && p.p.dist me < 45.0) || s.cars.any (fun c => c.role == 1 && c.b.p.dist me < 40.0)
+  if !witness then s else
+  let k := if officer then 2.0 * k else k
+  let h := s.heat
+  let to := if h < 1.0 then (if h + k ≥ 0.5 then 1.0 else h + k) else h + 0.8 * k / (1.0 + 0.35 * h)
+  let to := fmax h (fmin to (fmin cap 5.0))
+  { s with heat := to, seen := fmax s.seen (6.0 + 5.0 * to), lastSeen := if h < 1.0 || officer then me else s.lastSeen, copT := if h < 1.0 && to ≥ 1.0 then 4.0 else s.copT }
 
 def addJunk (kind : UInt32) (p : V3) (yaw scale : Float) (v w col : V3) (keep : Bool) : G Unit := do
   -- half sizes and mass of each kind of object
@@ -40,7 +49,7 @@ def hurtPed (i : Nat) (dmg : Float) (push : V3) (mine : Bool) : G Unit := do
                      act := if heavy then .down else if p.role == 0 then .flee else .chase, fall := if heavy then 0.05 else p.fall }
   set { s with peds := s.peds.set! i p' }
   if mine then
-    crime (if p.role == 1 then 1.1 else if p.role == 2 then 0.0 else if hp ≤ 0.0 then 0.8 else 0.3)
+    if p.role == 1 then (if hp ≤ 0.0 then crime 0.7 5.0 else crime 0.25 3.6) else if p.role == 0 then (if hp ≤ 0.0 then crime 0.6 3.5 else crime 0.25 2.4)
     if hp ≤ 0.0 && p.role != 3 then
       let gain := if p.role == 1 then 40 else 15
       modify fun s => { s with cash := s.cash + gain, cashShow := 3.0 }
@@ -106,7 +115,7 @@ partial def explode (p : V3) (power : Float) (mine : Bool) : G Unit := do
       let v := (15.0 * k * power) • (d.norm + ⟨0, 0.6, 0⟩)
       let w := (6.0 * k) • (⟨d.z, 0.3, -d.x⟩ : V3).norm
       modify fun s => { s with junk := s.junk.set! i { q with b := { q.b with v := q.b.v + v, w := q.b.w + w }, rest := 0, hp := q.hp - 50.0 * k * power } }
-  if mine then crime 0.6
+  if mine then crime 0.5 4.4 true
 
 /-- barrels that took enough damage blow up -/
 partial def barrels : G Unit := do
@@ -138,6 +147,15 @@ def rayPed (p : Ped) (o d : V3) : Float :=
   if t < 0.0 then 1e9 else
   let e := o + t • d - c
   if e.x * e.x + e.z * e.z < 0.11 && e.y.abs < hh then t else 1e9
+
+/-- let the air out of one tyre -/
+def burst (i w : Nat) : G Unit := do
+  let s ← get
+  let some c := s.cars[i]? | return
+  let bit := (1 : UInt32) <<< w.toUInt32
+  if c.flats &&& bit != 0 || (c.role == 2 && s.noHurt) then return
+  if c.b.p.dist s.me.p < 60.0 then sound 0 0.5
+  set { s with cars := s.cars.set! i { c with flats := c.flats ||| bit, asleep := false }, note := if c.role == 2 then "Tyre burst. A blue paint shop fixes it." else s.note, noteT := if c.role == 2 then 4.0 else s.noteT }
 
 inductive Hit | none | map | car (i : Nat) | ped (i : Nat) | me | junk (i : Nat)
 
@@ -182,7 +200,14 @@ def bullet (o d : V3) (dmg max : Float) (skip : Nat) (mine : Bool) (from' : V3) 
     if c.role == 2 then hurtMe (dmg * 0.35) V3.zero
     hurtCar i (dmg * 0.55) mine
     if mine then modify fun s => { s with hitmark := 0.18 }
-    if mine && c.role != 0 && c.role != 6 && c.role != 5 then crime 0.25
+    if mine && c.role != 0 && c.role != 6 && c.role != 5 && c.role != 7 then crime (if c.role == 3 then 0.3 else 0.15) (if c.role == 3 then 3.6 else 2.2)
+    -- a bullet near a wheel bursts the tyre
+    if c.shape != 8 then
+      let sh := Cars.shapes[c.shape]!
+      let l := c.b.q.conj.rot (p - c.b.p)
+      for w in [0:4] do
+        let z := if w < 2 then sh.zf else sh.zr
+        if l.y < 0.05 && (l.z - z).abs < 0.42 && (l.x > 0.0) == (w % 2 == 0) then Fight.burst i w
   | .ped i =>
     let q := (← get).peds[i]!
     let head := p.y > q.p.y + 1.5

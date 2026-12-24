@@ -67,11 +67,16 @@ def newBody (shape : Nat) (p : V3) (yaw : Float) : Body :=
   let (m, _, _, _) := spec shape
   { p := p + ⟨0, comY, 0⟩, q := Quat.yaw yaw, h := ⟨c.wid * 0.5, 0.55, c.len * 0.5⟩, m }
 
-def gearOf (v : Float) (top : Float) : Nat × Float :=
-  let x := v.abs / top
-  let g := if x < 0.13 then 1 else if x < 0.27 then 2 else if x < 0.45 then 3 else if x < 0.68 then 4 else 5
-  let lo := #[0.0, 0.0, 0.13, 0.27, 0.45, 0.68][g]!; let hi := #[0.1, 0.15, 0.30, 0.49, 0.73, 1.05][g]!
-  (g, 0.22 + 0.78 * sat ((x - lo * 0.7) / (hi - lo * 0.7)))
+/-- speed at the red line in each gear, as a part of the top speed -/
+def gearTop : Array Float := #[0.21, 0.37, 0.56, 0.78, 1.06]
+
+/-- share of the engine force on the rear axle: 0 pulls, 1 pushes -/
+def rearShare (s : Nat) : Float := #[0.0, 0.74, 0.5, 0.75, 0.0, 0.62, 0.66, 0.9].getD s 0.5
+
+/-- grip of the ground: sand and grass hold less than asphalt, and off-road tyres care less -/
+def surface (shape : Nat) (p : V3) : Float :=
+  let soft := if p.z > 638.0 && !(p.x > 88.0 && p.x < 134.0) then 0.66 else if district p.x p.z == .park && p.z < 380.0 then 0.80 else 1.0
+  if shape == 2 || shape == 3 then 0.5 + 0.5 * soft else soft
 
 /-- One step of a car with four sprung wheels. -/
 def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
@@ -79,13 +84,16 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
   let (_, force, power, grip) := spec c.shape
   let mut b := c.b
   let m := b.m
-  let mu := grip * (1.0 - 0.24 * wet)
+  let mu := grip * (1.0 - 0.24 * wet) * surface c.shape b.p
+  -- a wreck pulls to one side and has less power
+  let health := 0.5 + 0.5 * smoothF 0.0 65.0 c.hp
   let f := b.fwd; let u := b.up; let l := b.left
   let vf := b.v.dot f
   let top := topSpeed c.shape
   -- steering is quick at low speed and narrow at high speed
   let lim := 0.62 / (1.0 + vf.abs * 0.052)
-  let st := approach c.steer (c.d.steer * lim) (dt * (if c.d.steer.abs < 0.05 then 3.4 else 2.3))
+  let bent := (1.0 - health) * 0.05 * (if c.id % 2 == 0 then 1.0 else -1.0) * sat (vf.abs * 0.1)
+  let st := approach c.steer (c.d.steer * lim + bent) (dt * (if c.d.steer.abs < 0.05 then 3.4 else 2.3))
   let droop := 0.11
   let kS := m * 9.81 / 4.0 / droop
   let kD := 0.95 * (kS * m / 4.0).sqrt
@@ -107,16 +115,31 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
   let gas := c.d.gas
   let reverse := gas < 0.0 && vf < 1.5
   let braking := fmax c.d.brake (if gas < 0.0 && vf ≥ 1.5 then -gas else if gas > 0.0 && vf < -1.5 then gas else 0.0)
+  -- gearbox: the engine loses its pull for a moment while the gear changes
+  let g := if c.gear < 1 || c.gear > 5 then 1 else c.gear
+  let rev := vf.abs / (top * gearTop[g - 1]!)
+  let shift := fmax 0.0 (c.shift - dt)
+  let (g, shift) := if shift > 0.0 then (g, shift) else
+    if rev > 0.97 && g < 5 && gas > 0.0 then (g + 1, 0.20)
+    else if g > 1 && vf.abs < top * gearTop[g - 2]! * (if gas > 0.9 then 0.80 else 0.60) then (g - 1, 0.10) else (g, 0.0)
+  let rev := vf.abs / (top * gearTop[g - 1]!)
+  let torque := (0.74 + 0.26 * smoothF 0.1 0.6 rev) * (1.0 - 0.22 * smoothF 0.88 1.05 rev) * (if shift > 0.0 then 0.12 else 1.0)
+  -- turbo: earned by drifting and jumping, spent with a key
+  let burn := c.d.boost && c.turbo > 0.02 && gas > 0.1 && vf > -1.0
+  let kb := if burn then 1.75 else 1.0
   let drive := if braking > 0.0 then 0.0 else if reverse then fmax (gas * force * 0.62) (if vf < -11.0 then 0.0 else -1e9)
-    else gas * fmin force (power / fmax vf 4.0) * (if vf > top then 0.0 else 1.0)
+    else gas * fmin (force * (if burn then 1.35 else 1.0)) (kb * power / fmax vf 4.0) * torque * health * (if vf > top * (if burn then 1.14 else 1.0) then 0.0 else 1.0)
+  let share := rearShare c.shape
   let mut comp := #[c.c0, c.c1, c.c2, c.c3]
+  let old := comp
   let mut touch := 0
   let mut slip := 0.0
   let mut spinR := c.spinR
   for i in [0:4] do
     let r := hub i
     let p := b.p + r
-    let x := gs[i]! + sh.wr - p.y
+    let flat := (c.flats >>> i.toUInt32) &&& 1 != 0
+    let x := gs[i]! + sh.wr - p.y - (if flat then 0.06 else 0.0)
     let x0 := comp[i]!
     let xc := clampF x (-droop) 0.16
     comp := comp.set! i xc
@@ -124,7 +147,9 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
       touch := touch + 1
       let rate := clampF ((xc - x0) / dt) (-6.0) 6.0
       let extra := if x > 0.12 then (x - 0.12) * kS * 5.0 else 0.0
-      let nf := clampF (kS * (xc + droop) + kD * rate + extra) 0.0 (m * 45.0)
+      -- the anti-roll bar moves load to the outer wheel
+      let bar := 0.45 * kS * (xc - old[if i % 2 == 0 then i + 1 else i - 1]!)
+      let nf := clampF (kS * (xc + droop) + bar + kD * rate + extra) 0.0 (m * 45.0)
       b := b.hit r ((nf * dt) * n)
       -- tyre forces in the plane of the road
       let fd := if i < 2 then st.cos * f + st.sin * l else f
@@ -137,11 +162,14 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
       let rear := i ≥ 2
       let locked := c.d.hand && rear
       -- grip falls away once the tyre slides
-      let mUse := mu * (if rear then 1.03 else 1.0) * (1.0 - 0.30 * smoothF 0.16 0.7 a) * (if locked then 0.55 else 1.0)
+      let mUse := mu * (if rear then 1.03 else 1.0) * (1.0 - 0.30 * smoothF 0.16 0.7 a) * (if locked then 0.55 else 1.0) * (if flat then 0.58 else 1.0)
       let cap := mUse * nf
       let want := if locked then clampF (-vl * m * 0.25 / dt * 0.5) (-cap * 0.8) (cap * 0.8)
-        else if braking > 0.0 then clampF (-vl * m * 0.25 / dt * 0.5) (-braking * cap * 0.95) (braking * cap * 0.95)
-        else (if rear then 0.62 else 0.38) * drive * 0.5 - (if gas.abs < 0.05 then vl * m * 0.035 else 0.0) - vl * m * 0.004
+        else if braking > 0.0 then 
+          -- the front brakes do more of the work, which keeps the tail behind the nose
+          let hold := braking * cap * (if rear then 0.72 else 0.97)
+          clampF (-vl * m * 0.25 / dt * 0.5) (-hold) hold
+        else (if rear then share else 1.0 - share) * drive * 0.5 - (if gas.abs < 0.05 then vl * m * 0.035 else 0.0) - vl * m * (if flat then 0.05 else 0.004)
       let over := want.abs / fmax cap 1.0
       let fl := clampF want (-cap) cap
       -- the friction circle shares grip between both directions
@@ -157,6 +185,8 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
   b := { b with v := ⟨b.v.x, b.v.y - 9.81 * grav * dt, b.v.z⟩ }
   if touch ≥ 2 then
     b := { b with w := (1.0 - 1.1 * dt) • b.w }
+    -- stability control: damp a spin that the driver did not ask for with the handbrake
+    if !c.d.hand && c.d.steer * b.w.y ≤ 0.02 then b := { b with w := ⟨b.w.x, b.w.y * (1.0 - 1.9 * dt), b.w.z⟩ }
     b := { b with v := b.v + (-dt * 0.022 * sp * grav) * n }
   else
     b := { b with w := (1.0 - 0.5 * dt) • b.w }
@@ -185,10 +215,13 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
       let (b', h) := wallHit b (r - (0.999 * r0) • d.norm) d 0.22 0.32
       b := b'
       hard := fmax hard h
-  let (gear, rpm) := gearOf vf top
+  let rpm := clampF (0.18 + 0.82 * rev) 0.0 1.0
+  let rpm := if shift > 0.0 then rpm * 0.8 else rpm
+  let earn := if touch == 0 then 0.22 else if slip > 0.45 && vf.abs > 8.0 then 0.16 else 0.035
+  let turbo := sat (c.turbo + dt * (if burn then -0.30 else earn))
   let rpm := if drive.abs > 1.0 && slip > 0.4 then fmin 1.0 (rpm + 0.3 * slip) else rpm
   spinR := spinR + dt * (if c.d.hand then 0.0 else if slip > 0.4 && drive > 0.0 && braking == 0.0 then fmax (vf / sh.wr) 40.0 else vf / sh.wr)
-  return ({ c with b, steer := st, c0 := comp[0]!, c1 := comp[1]!, c2 := comp[2]!, c3 := comp[3]!, slip := if touch > 1 then slip else 0.0, gear,
+  return ({ c with b, steer := st, c0 := comp[0]!, c1 := comp[1]!, c2 := comp[2]!, c3 := comp[3]!, slip := if touch > 1 then slip else 0.0, gear := g, shift, turbo, burn,
                    rpm := damp c.rpm rpm 9.0 dt, spin := c.spin + dt * vf / sh.wr, spinR, ground := touch ≥ 2, air := if touch == 0 then c.air + dt else 0.0 }, hard)
 
 /-- Helicopter: gas lifts, the brake axis lowers, and tilt moves it. `d.gas` is climb, `d.steer` is turn, and `aim` holds the wanted tilt (x sideways, z forward). -/

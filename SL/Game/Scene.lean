@@ -54,10 +54,10 @@ def car (w : World) (st : R.Stage) (c : Car) (dt night : Float) : BaseIO Unit :=
   let x := b.left; let y := b.up; let z := b.fwd
   let mv := dt • b.v
   let dmg := sat ((100.0 - c.hp) * 0.011)
-  let driven := c.role ≥ 1 && c.role ≤ 5 && !c.dead
+  let driven := (c.role ≥ 1 && c.role ≤ 5 || c.role == 7) && !c.dead
   let beams := driven && (night > 0.25 || w.rain > 0.5)
   let braking := driven && (c.d.brake > 0.1 || c.d.gas < -0.05 && b.v.dot z > 0.5 || c.d.hand)
-  let siren := c.shape == 5 && c.role == 3 && w.heat ≥ 1.0 && !c.dead || c.shape == 5 && c.role == 2 && w.siren > 0.5
+  let siren := c.role == 3 && w.heat ≥ 1.0 && !c.dead || c.shape == 5 && c.role == 2 && w.siren > 0.5
   let flags := (if beams then 1.0 else 0.0) + (if braking then 2.0 else 0.0) + (if siren then 4.0 else 0.0)
   if c.shape == 8 then
     let o := b.p - (1.45 : Float) • y
@@ -188,5 +188,14 @@ def build (dt : Float) : G Unit := do
   if w.bolt > 0.05 then R.lamp st (eye + ⟨60, 90, 40⟩) 420 ((26000.0 * w.bolt * w.bolt) • (⟨0.75, 0.85, 1⟩ : V3)) V3.zero (-1)
   for m in w.marks do
     if (m.a - eye).len < 110.0 then R.rib st m.a m.b m.w V3.zero (0.5 * m.k)
+  -- spike strips: a dark band with bright teeth
+  for (p, d, t) in w.spikes do
+    let r := (3.0 * sat (t * 2.0)) • d.cross V3.up
+    R.rib st (p + ⟨0, 0.05, 0⟩ - r) (p + ⟨0, 0.05, 0⟩ + r) ((0.22 : Float) • d) V3.zero 0.95
+    for k in [0:13] do
+      let q := p - r + (k.toFloat / 6.0) • r
+      R.rib st q (q + ⟨0, 0.16, 0⟩) ((0.03 : Float) • d.cross V3.up) ⟨1.4, 1.45, 1.6⟩ 0.9
+    glow st (p - r + ⟨0, 0.15, 0⟩) 0.3 ⟨1, 0.1, 0.05⟩ 1.6
+    glow st (p + r + ⟨0, 0.15, 0⟩) 0.3 ⟨1, 0.1, 0.05⟩ 1.6
   rain w st
 end Scene

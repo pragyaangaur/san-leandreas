@@ -114,6 +114,7 @@ def crash (i : Nat) (h : Float) (at_ : V3) (mine : Bool) : G Unit := do
     if h > 4.0 then
       sparks at_ ⟨0, 0.6, 0⟩ (h * 1.2).toUInt32.toNat
       hurtCar i ((h - 4.0) * 1.8) mine
+      if h > 13.0 && (← rand) < 0.35 then burst i (← randN 4)
     if c.role == 2 then
       modify fun s => { s with shake := fmin 1.2 (s.shake + h * 0.03) }
       if h > 14.0 then hurtMe ((h - 14.0) * 1.1) V3.zero
@@ -127,7 +128,7 @@ def vehicles (dt : Float) (course : Array V3) : G Unit := do
     if !c.dead && !c.asleep then
       let c' ← match c.role with
         | 1 => if (i + s.tick) % 2 == 0 then Crowd.roadAI i c (dt * 2.0) else pure c
-        | 5 => Crowd.roadAI i c dt
+        | 5 | 7 => Crowd.roadAI i c dt
         | 3 => if s.heat ≥ 1.0 then (if c.crew > 0 then Crowd.copAI i c dt else pure { c with d := { brake := 1.0, hand := true } })
                else pure { c with role := 1, c := Crowd.nextNode c.a c.bn 0.5 none }
         | 4 => pure (Crowd.raceAI c dt course (clampF (1.0 + 0.012 * ((me - c.b.p).dot c.b.fwd)) 0.82 1.28))
@@ -161,7 +162,7 @@ def vehicles (dt : Float) (course : Array V3) : G Unit := do
               set { s with cars := (s.cars.set! i { a' with asleep := false }).set! j { b' with asleep := false } }
               crash i hard p (a.role == 2 || b.role == 2)
               crash j hard p (a.role == 2 || b.role == 2)
-              if hard > 5.0 && (a.role == 3 && b.role == 2 || a.role == 2 && b.role == 3) && s.heat < 1.0 then crime 0.5
+              if hard > 5.0 && (a.role == 3 && b.role == 2 || a.role == 2 && b.role == 3) && s.heat < 2.0 then crime 0.3 2.6
   -- fire, smoke, tyre marks
   for i in [0:(← get).cars.size] do
     let s ← get
@@ -196,6 +197,12 @@ def vehicles (dt : Float) (course : Array V3) : G Unit := do
         if v.len > 0.05 then
           let m : Mark := { a := p - 1.1 • v, b := p, w := 0.11 • (v.norm.cross V3.up), k := sat (c.slip * 0.8) }
           modify fun s => { s with marks := if s.marks.size < 900 then s.marks.push m else s.marks.set! (s.markAt % 900) m, markAt := s.markAt + 1 }
+    -- flames from the exhaust while the turbo burns, and a pop when the gear changes
+    if near && c.shape != 8 && !c.dead && (c.burn || c.shift > 0.17 && c.role == 2 && c.rpm > 0.6) then
+      let sh := Cars.shapes[c.shape]!
+      for x in [0.45, -0.45] do
+        let p := c.b.p + (x * sh.wid) • c.b.left + (-0.22 : Float) • c.b.up - (c.b.h.z + 0.08) • c.b.fwd
+        puff { p, v := c.b.v - (3.0 : Float) • c.b.fwd, life := 0.08, r0 := if c.burn then 0.22 else 0.13, r1 := 0.05, c := if c.burn then ⟨1.6, 3.4, 9⟩ else ⟨9, 4.5, 1.2⟩, kind := 1 }
     -- spray on wet roads
     if near && s.wet > 0.5 && c.ground && c.b.v.len > 9.0 && s.tick % 3 == 0 then
       smoke (c.b.p - c.b.h.z • c.b.fwd + ⟨0, -0.3, 0⟩) (0.4 • c.b.v + ⟨0, 0.8, 0⟩) 1 0.4 1.6 0.6 0.16 ⟨0.75, 0.8, 0.85⟩
@@ -213,8 +220,9 @@ def eject (c : Car) : G Unit := do
 def getIn (i : Nat) : G Unit := do
   let c := (← get).cars[i]!
   eject c
-  if c.role == 1 || c.role == 6 || c.role == 5 then crime 0.35
-  if c.role == 3 then crime 1.0
+  if c.role == 1 then crime 0.3 1.6
+  if c.role == 6 then crime 0.2 1.4
+  if c.role == 3 then crime 0.8 3.0
   sound 5 0.8
   modify fun s => { s with cars := s.cars.set! i { c with role := 2, asleep := false, crew := 0, d := {}, parkIdx := 0, stuck := 0, back := 0 }, inCar := c.id, idle := 9.0, aiming := 0,
                            me := { s.me with act := .sit, v := V3.zero, spd := 0, aim := 0 }, note := s!"{Phys.carNames[c.shape]!}", noteT := 2.5 }
@@ -312,9 +320,8 @@ def shooting (i : Input) (dt : Float) : G Unit := do
       let e := d + (spread * aimK) • (⟨← randR (-1) 1, ← randR (-1) 1, ← randR (-1) 1⟩ : V3)
       bullet muzzle e.norm dmg range s.inCar true muzzle
   scare me.p 38.0
-  if s.heat < 1.0 then
-    let heard := s.peds.any fun p => p.role ≤ 1 && p.act != .down && p.p.dist me.p < 45.0
-    if heard then crime 0.12
+  modify fun s => { s with shotT := s.time }
+  if s.heat < 1.0 then crime 0.08 1.4
 
 /-- walking, jumping and swimming -/
 def onFoot (i : Input) (dt : Float) : G Unit := do
@@ -392,12 +399,13 @@ def driving (i : Input) (dt : Float) : G Unit := do
   let some k := s.carIdx s.inCar | modify fun s => { s with inCar := 0, me := { s.me with act := .idle } }
   let c := s.cars[k]!
   let hand := (← i.key 32) || (← Input.fl i.ptr 15) > 0.5
+  let boost := (← i.key 16) || (← Input.fl i.ptr 17) > 0.5
   let c : Car := if c.shape == 8 then
       -- W and S tilt, A and D turn, space climbs and shift sinks
       let up := if hand then 1.0 else 0.0
       let dn := if i.btn &&& 0 != 0 then 1.0 else 0.0
       { c with d := { gas := up - dn, steer := -i.sx }, aim := ⟨i.sx * 0.45, 0, i.sy⟩ }
-    else { c with d := { gas := i.gas - i.brake, steer := -i.sx, hand } }
+    else { c with d := { gas := i.gas - i.brake, steer := -i.sx, hand, boost } }
   let c : Car := if c.shape == 8 && (← i.key 16) then { c with d := { c.d with gas := -1.0 } } else c
   -- a car that lies on its roof is put back on its wheels after a moment
   let c : Car := if c.shape != 8 && !c.dead && c.b.up.y < 0.35 && c.b.v.len < 2.5 then
@@ -459,7 +467,7 @@ def camera (i : Input) (dt : Float) : G Unit := do
     dist := #[big, big + 4.0, 0.0][s.camMode]! + v * 0.018
     if aimHeld then dist := dist * 0.75
     sideO := 0.0
-    fov := 1.02 + 0.26 * smoothF 12.0 60.0 v
+    fov := 1.02 + 0.26 * smoothF 12.0 60.0 v + (if c.burn then 0.12 else 0.0)
     if s.camMode == 2 then pivot := c.b.p + (if c.shape == 8 then (⟨0, 0.4, 0⟩ : V3) else ⟨0, 0, 0⟩) + (0.62 : Float) • c.b.up + ((if c.shape == 8 then 2.0 else 0.75) : Float) • fw
   let sh := s.shake * s.shake
   let sx := sh * 0.05 * (s.time * 47.0).sin; let sy := sh * 0.05 * (s.time * 39.0 + 1.0).sin

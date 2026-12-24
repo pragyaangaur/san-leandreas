@@ -80,7 +80,7 @@ def roadAI (i : Nat) (c : Car) (dt : Float) : G Car := do
   let endS := len - halfJ c.bn
   let kind := kindOf c.a c.bn
   let v := c.b.v.dot c.b.fwd
-  let calm := c.role == 1
+  let calm := c.role == 1 || c.role == 7
   -- change to the next road once the junction is reached
   if along > endS + 1.0 then
     let n := nextNode c.bn c.c (← rand) none
@@ -120,10 +120,11 @@ def roadAI (i : Nat) (c : Car) (dt : Float) : G Car := do
   if c.stuck > 7.0 then c := { c with back := 1.3, stuck := 3.0 }
   return { c with d := steerTo c aim want }
 
-/-- follow the player through the streets, then drive straight at them -/
+/-- A patrol car. It chases what it sees and otherwise searches around the place where the player was seen last. Low levels follow and block, and from level three the cars ram. -/
 def copAI (i : Nat) (c : Car) (dt : Float) : G Car := do
   let s ← get
-  let goal := s.me.p + 0.5 • s.me.v
+  let ram := s.heat ≥ 3.0
+  let goal := s.me.p + (if ram then 0.6 else 0.25 : Float) • s.me.v
   let dist := c.b.p.distF s.me.p
   let v := c.b.v.dot c.b.fwd
   let e := (s.me.p - c.b.p)
@@ -136,18 +137,21 @@ def copAI (i : Nat) (c : Car) (dt : Float) : G Car := do
   if direct then
     let mv := s.me.v.len
     let stop := s.inCar == 0 && dist < 13.0
-    let speed := if stop then 0.0 else if s.inCar != 0 && mv < 3.0 && dist < 12.0 then 2.0 else fmin (10.0 + dist * 0.7 + mv) 44.0
+    let chase := if ram then 10.0 + dist * 0.7 + mv else if dist < 11.0 then fmax 0.0 (mv - 1.0) else 5.0 + dist * 0.5 + mv
+    let speed := if stop then 0.0 else if s.inCar != 0 && mv < 3.0 && dist < 12.0 then 0.0 else fmin chase (26.0 + 4.5 * s.heat)
     let g := clearAhead s i c 6.0
     let speed := if g < 4.0 && dist > 16.0 then fmin speed 7.0 else speed
     return { c with d := { steerTo c goal speed with hand := stop && v > 4.0 } }
-  -- greedy walk on the road graph
+  let there := if s.spot then s.me.p else s.lastSeen
+  -- walk on the road graph towards that place, and wander once it is reached
+  let search := !s.spot && c.b.p.distF there < 45.0
   let pb := nodes[c.bn]!
   if c.b.p.distF pb < 11.0 then
-    let n := nextNode c.a c.bn 0.5 (some s.me.p)
+    let n := nextNode c.a c.bn (← rand) (if search then none else some there)
     c := { c with a := c.bn, bn := n }
   let pb := nodes[c.bn]!
   let l := c.b.p.distF pb
-  return { c with d := steerTo c pb (fmin 32.0 (8.0 + l * 0.55)) }
+  return { c with d := steerTo c pb (fmin (if search then 13.0 else 24.0 + 2.0 * s.heat) (8.0 + l * 0.55)) }
 
 /-- a rival on the race course; `rub` makes the leaders wait and the last ones hurry -/
 def raceAI (c0 : Car) (dt : Float) (ps : Array V3) (rub : Float) : Car := Id.run do
@@ -217,14 +221,16 @@ def stepPed (i : Nat) (dt : Float) : G Unit := do
     p := { p with fall := fmin 1.0 (p.fall + dt * 2.6) }
     if p.hp > 0.0 && p.t > 3.2 then p := { p with act := if p.role == 0 then .flee else if p.role == 3 then .idle else .chase, fall := 0, t := 0.0, goal := me }
   | .chase | .shoot | .punch =>
-    let e := me - p.p
+    -- officers who lost sight walk to the place where they saw the player last
+    let lost := p.role == 1 && !s.spot && s.heat ≥ 0.5
+    let e := (if lost then s.lastSeen + ⟨6.0 * (p.id.toFloat * 2.4).sin, 0, 6.0 * (p.id.toFloat * 2.4).cos⟩ else me) - p.p
     let l := e.len
     let calm := p.role == 1 && s.heat < 0.5
     if calm then
       want := V3.zero
       if p.t > 6.0 then p := { p with act := .walk, role := 0, gun := 0 }
     else
-      let armed := p.gun > 0 && (p.role == 2 || s.heat ≥ 2.0 || s.inCar != 0 && s.heat ≥ 1.5)
+      let armed := p.gun > 0 && (p.role == 2 || s.heat ≥ 3.0 || s.heat ≥ 2.0 && s.time - s.shotT < 10.0)
       let reach := if armed then (if p.gun == 1 then 17.0 else 24.0) else 1.3
       let see : Bool ← if l < 60.0 then do
           let t ← Map.rayBoxes (p.p + ⟨0, 1.5, 0⟩) e.norm (fmax (l - 0.6) 0.1)
@@ -235,7 +241,7 @@ def stepPed (i : Nat) (dt : Float) : G Unit := do
         -- strafe a little while shooting
         let sd := e.flat.norm.cross V3.up
         want := (0.9 * (s.time * 0.8 + p.id.toFloat * 2.0).sin) • sd
-      if armed && see && l < reach + 14.0 then
+      if armed && !lost && see && l < reach + 14.0 then
         p := { p with aim := approach p.aim 1.0 (dt * 4.0), yaw := dampA p.yaw (yawOf e) 9.0 dt, walkT := Float.atan2 (me.y - p.p.y) l }
         if p.cool ≤ 0.0 && p.aim > 0.95 then
           fire := true
@@ -276,7 +282,7 @@ def stepPed (i : Nat) (dt : Float) : G Unit := do
             let was := p.act == .down
             p := { p with p := p.p + ⟨0, 0.1, 0⟩, v := 0.85 • c.b.v + ⟨0, 1.6 + v * 0.16, 0⟩, act := .down, fall := if was then p.fall else 0.05, t := 0.0, hp := p.hp - dmg }
             if mine && !was then
-              crime (if p.role == 1 then 1.2 else if p.role == 2 then 0.0 else if p.hp ≤ 0.0 then 0.8 else 0.4)
+              if p.role == 1 then (if p.hp ≤ 0.0 then crime 0.7 5.0 else crime 0.4 3.6) else if p.role == 0 then (if p.hp ≤ 0.0 then crime 0.55 3.4 else crime 0.25 2.4)
   modify fun s => { s with peds := s.peds.set! i p }
   if fire then
     let o := p.p + ⟨0, 1.42, 0⟩ + 0.6 • dirY p.yaw
@@ -373,15 +379,49 @@ def populate : G Unit := do
 
 /-! ## Police -/
 
+/-- patrol units on the road at each level, and the pause before the next one arrives -/
+def units : Array Nat := #[0, 1, 2, 3, 5, 6]
+def pause : Array Float := #[6.0, 10.0, 8.0, 6.0, 4.5, 3.5]
+
+/-- a strip of spikes across the road in front of a fast player -/
+def spikes (dt : Float) : G Unit := do
+  let s ← get
+  let s : World := { s with spikeT := s.spikeT - dt, spikes := (s.spikes.map fun (q : V3 × V3 × Float) => (q.1, q.2.1, q.2.2 + dt)).filter fun q => q.2.2 < 40.0 && q.1.distF s.me.p < 260.0 }
+  set s
+  if s.heat ≥ 3.0 && s.spot && s.inCar != 0 && s.spikeT ≤ 0.0 && s.me.v.flat.len > 13.0 && inCity s.me.p.x s.me.p.z then
+    -- the road under the player and the way they drive on it
+    let v := s.me.v
+    let alongZ := v.z.abs > v.x.abs
+    let near := fun (a : Array Float) (x : Float) => a.foldl (init := 1e9) fun b y => if (y - x).abs < (b - x).abs then y else b
+    let d : V3 := if alongZ then ⟨0, 0, signF v.z⟩ else ⟨signF v.x, 0, 0⟩
+    let p := s.me.p + (95.0 : Float) • d
+    let p : V3 := if alongZ then ⟨near xs p.x, 0, p.z⟩ else ⟨p.x, 0, near zs p.z⟩
+    let off := if alongZ then (p.x - s.me.p.x).abs else (p.z - s.me.p.z).abs
+    if off < hw && inCity p.x p.z then
+      let y ← groundY p.x p.z 60.0
+      -- the strip closes the lanes of the player, and the other side stays open
+      let q : V3 := (⟨p.x, y, p.z⟩ : V3) + (2.4 : Float) • d.cross V3.up
+      let id ← spawnCar 5 ((⟨p.x, y, p.z⟩ : V3) + (5.6 : Float) • d.cross V3.up + (4.0 : Float) • d) (yawOf (d.cross V3.up)) 3
+      modify fun s => { s with spikeT := 24.0 - 2.0 * s.heat, spikes := s.spikes.push (q, d, 0.0), cars := s.cars.map fun c => if c.id == id then { c with crew := 2, stuck := 0.0 } else c }
+  for (p, d, _) in (← get).spikes do
+    for i in [0:(← get).cars.size] do
+      let c := (← get).cars[i]!
+      if c.role != 3 && c.shape != 8 && !c.dead then
+        let e := c.b.p - p
+        if (e.dot d).abs < 1.6 && (e.dot (d.cross V3.up)).abs < 3.4 && e.y.abs < 1.2 && c.b.v.len > 2.0 then
+          for w in [0:4] do burst i w
+
 def police (dt : Float) : G Unit := do
   let s ← get
   let n := s.heat.floor
-  let seen0 := s.seen
   -- seen by an officer or a patrol car?
   let me := s.me.p
   let mut see := false
   for p in s.peds do
-    if p.role == 1 && p.act != .down && p.act != .sit && p.p.dist me < 55.0 then see := true
+    if p.role == 1 && p.act != .down && p.act != .sit && p.p.dist me < 60.0 && !see then
+      let e := me - p.p
+      let t ← Map.rayBoxes (p.p + ⟨0, 1.5, 0⟩) e.norm e.len
+      if t ≥ e.len - 0.8 then see := true
   for c in s.cars do
     if c.role == 3 && !c.dead && c.b.p.dist me < 75.0 then
       let e := me - c.b.p
@@ -389,20 +429,24 @@ def police (dt : Float) : G Unit := do
       if t ≥ e.len - 0.6 then see := true
   if let some (p, _, _) := s.chop then
     if p.distF me < 60.0 && n ≥ 4.0 then see := true
-  if s.heat > 0.0 then
-    if n ≥ 1.0 && see then modify fun s => { s with seen := 9.0 + 2.5 * n }
-    else modify fun s => { s with seen := s.seen - dt }
-    -- out of sight long enough: the record cools down
-    if seen0 - dt < 0.0 then
-      modify fun s => { s with heat := fmax 0.0 (s.heat - (if s.heat < 1.0 then dt * 0.05 else dt * 0.4)) }
-      if (← get).heat < 1.0 && s.heat ≥ 1.0 then
-        modify fun s => { s with heat := 0.0 }
+  modify fun s => { s with spot := see && n ≥ 1.0 }
+  if n ≥ 1.0 then
+    if see then modify fun s => { s with seen := 6.0 + 5.0 * n, lastSeen := me }
+    else
+      -- hiding far from the last sighting works twice as fast
+      let far := me.distF s.lastSeen > 110.0
+      modify fun s => { s with seen := s.seen - (if far then 2.0 * dt else dt) }
+      if (← get).seen ≤ 0.0 then
+        modify fun s => { s with heat := 0.0, seen := 0.0 }
         World.say "The police lost you."
+  else if s.heat > 0.0 then modify fun s => { s with heat := fmax 0.0 (s.heat - dt * 0.03) }
+  spikes dt
   -- send units
-  let units := (s.cars.filter fun c => c.role == 3 && !c.dead).size
-  let want := #[0, 1, 3, 4, 5, 6][n.toUInt32.toNat]!
+  let level := n.toUInt32.toNat
+  let there := (s.cars.filter fun c => c.role == 3 && !c.dead).size
+  let want := units[level]!
   modify fun s => { s with copT := s.copT - dt }
-  if n ≥ 1.0 && units < want && s.copT ≤ 0.0 then
+  if n ≥ 1.0 && there < want && s.copT ≤ 0.0 then
     -- a grid node out of view at some distance
     let mut tries := 0
     while tries < 14 do
@@ -411,12 +455,14 @@ def police (dt : Float) : G Unit := do
       let p := nodes[k]!
       let d := p.distF me
       if d > 70.0 && d < 210.0 && (tries > 9 || farFromView s p) && !(s.cars.any fun c => c.b.p.distF p < 9.0) then
-        let m := nextNode k k 0.3 (some me)
+        let m := nextNode k k 0.3 (some s.lastSeen)
         let dir := (nodes[m]! - p).flat.norm
         let q := p + (2.0 : Float) • dir.cross V3.up
         let y ← groundY q.x q.z (q.y + 1.0)
-        let id ← spawnCar 5 ⟨q.x, y, q.z⟩ (yawOf dir) 3
-        modify fun s => { s with copT := 3.2 - 0.4 * n, cars := s.cars.map fun c => if c.id == id then { c with a := k, bn := m, crew := 2, b := { c.b with v := (10.0 : Float) • dir } } else c }
+        -- the top level also sends heavy wagons with three officers
+        let heavy := level == 5 && there % 3 == 2
+        let id ← spawnCar (if heavy then 2 else 5) ⟨q.x, y, q.z⟩ (yawOf dir) 3
+        modify fun s => { s with copT := pause[level]!, cars := s.cars.map fun c => if c.id == id then { c with a := k, bn := m, crew := if heavy then 3 else 2, col := if heavy then ⟨0.05, 0.06, 0.08⟩ else c.col, b := { c.b with v := (10.0 : Float) • dir } } else c }
         tries := 99
   -- officers get out when they are close to a slow target
   for i in [0:(← get).cars.size] do
@@ -424,9 +470,9 @@ def police (dt : Float) : G Unit := do
     if c.role == 3 && c.crew > 0 && !c.dead && c.b.v.len < 2.5 && c.b.p.distF me < 26.0 && (s.me.v.len < 5.0 || c.stuck > 4.0) && n ≥ 1.0 then
       for k in [0:c.crew] do
         let id ← freshId
-        let p := c.b.p + (if k == 0 then 1.6 else -1.6) • c.b.left
+        let p := c.b.p + (if k == 1 then -1.6 else 1.6) • c.b.left + (if k == 2 then -1.4 else 0.0) • c.b.fwd
         let y ← floorY p.x p.z (p.y + 0.5)
-        modify fun s => { s with peds := s.peds.push { Person.cop id ⟨p.x, y, p.z⟩ (yawOf (me - p)) (if n ≥ 3.0 then 2 else 1) with car := c.id, cool := 0.8 } }
+        modify fun s => { s with peds := s.peds.push { Person.cop id ⟨p.x, y, p.z⟩ (yawOf (me - p)) (if n ≥ 4.0 then 2 else 1) with car := c.id, cool := 0.8 } }
       sound 5 0.4
       modify fun s => { s with cars := s.cars.set! i { c with crew := 0, d := { brake := 1.0, hand := true } } }
   -- arrest: an officer next to a slow player with a low record
@@ -440,11 +486,11 @@ def police (dt : Float) : G Unit := do
   match s.chop with
   | none => if n ≥ 4.0 then modify fun s => { s with chop := some (me + ⟨170, 60, -140⟩, V3.zero, 0.0) }
   | some (p, v, cool) =>
-    let goal := if n ≥ 3.0 then me + ⟨34.0 * (s.time * 0.32).cos, 34.0, 34.0 * (s.time * 0.32).sin⟩ else p + ⟨60, 25, 60⟩
+    let goal := if n ≥ 3.0 then (if s.spot then me else s.lastSeen) + ⟨34.0 * (s.time * 0.32).cos, 34.0, 34.0 * (s.time * 0.32).sin⟩ else p + ⟨60, 25, 60⟩
     let v := dampV v ((0.75 : Float) • (goal - p) |> fun e => if e.len > 32.0 then (32.0 / e.len) • e else e) 1.1 dt
     let p := p + dt • v
     let mut cool := cool - dt
-    if n ≥ 4.0 && cool < 0.0 && p.dist me < 75.0 then
+    if n ≥ 5.0 && cool < 0.0 && s.spot && p.dist me < 75.0 then
       cool := if (s.time * 0.5).sin > 0.0 then 0.13 else 1.0
       let o := p + ⟨0, -1.2, 0⟩
       let d := (me + ⟨0, 0.7, 0⟩ - o).norm + (0.05 : Float) • (⟨← randR (-1) 1, ← randR (-1) 1, ← randR (-1) 1⟩ : V3)

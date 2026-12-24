@@ -34,6 +34,15 @@ def move (x z yaw : Float) : BaseIO Unit := do
   let p : V3 := ⟨x, y, z⟩
   let cars := g.cars.map fun c => if c.id == g.inCar && g.inCar != 0 then { c with b := { c.b with p := p + ⟨0, if c.shape == 8 then 1.5 else 0.55, 0⟩, v := V3.zero, w := V3.zero, q := Quat.yaw yaw } } else c
   rootPut { g with airT := 0, cars, me := { g.me with p, v := V3.zero }, cyaw := yaw }
+/-- for tests: sit in a new vehicle on an empty road -/
+def ride (shape : UInt32) : BaseIO Unit := do
+  let g ← rootTake 0
+  let act : G Unit := do
+    modify fun s => { s with cars := #[], inCar := 0 }
+    let id ← Crowd.spawnCar shape.toNat g.me.p 0 2
+    modify fun s => { s with inCar := id, me := { s.me with act := .sit } }
+  let ((), g) ← act.run g
+  rootPut g
 def job (k : UInt32) : BaseIO Unit := do
   let ((), g) ← (Jobs.begin' k.toNat).run (← rootTake 0)
   rootPut g
@@ -48,7 +57,7 @@ def cheat (u : UInt32) : BaseIO Unit := do
                    cars := g.cars.map fun c => if c.id == g.jobCar && c.role == 5 then { c with hp := 0, fire := 0.05 } else c, lastJump := 40 }
 def heat (h hp : Float) : BaseIO Unit := do
   let g ← rootTake 0
-  rootPut { g with heat := h, seen := 20, me := { g.me with hp } }
+  rootPut { g with heat := h, seen := 20, lastSeen := g.me.p, me := { g.me with hp } }
 
 /-- for tests: one number of the state -/
 def peek (k : UInt32) : BaseIO Float := do
@@ -65,6 +74,8 @@ def peek (k : UInt32) : BaseIO Float := do
     | 26 => (g.junk.filter fun p => !(p.b.p.len < 1e5 && p.b.v.len < 1e4)).size.toFloat
     | 27 => (g.target.getD V3.zero).x | 28 => (g.target.getD V3.zero).z | 29 => g.sub.toFloat | 30 => g.place.toFloat | 31 => g.scale | 32 => g.route.size.toFloat | 33 => (g.route[1]?.getD V3.zero).x | 34 => (g.route[1]?.getD V3.zero).z
     | 35 => g.jobT | 36 => g.lastJump
+    | 37 => car.elim 0 (·.gear.toFloat) | 38 => car.elim 0 (·.rpm) | 39 => car.elim 0 (·.turbo) | 40 => car.elim 0 (·.flats.toFloat) | 41 => if g.spot then 1 else 0 | 42 => g.seen | 43 => car.elim 0 (·.slip)
+    | 44 => (g.cars.filter fun c => c.role == 3 && c.b.p.dist g.me.p < 40.0).size.toFloat | 45 => g.spikes.size.toFloat
     | _ => 0
   rootPut g
   return r

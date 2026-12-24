@@ -18,6 +18,7 @@ structure Drive where
   steer : Float := 0
   brake : Float := 0
   hand : Bool := false
+  boost : Bool := false
   deriving Inhabited
 
 structure Car where
@@ -40,9 +41,16 @@ structure Car where
   slip : Float := 0
   rpm : Float := 0
   gear : Nat := 1
+  /-- time left until the clutch closes after a gear change -/
+  shift : Float := 0
+  /-- turbo charge from 0 to 1, and whether it burns now -/
+  turbo : Float := 1
+  burn : Bool := false
+  /-- burst tyres, one bit for each wheel -/
+  flats : UInt32 := 0
   ground : Bool := true
   air : Float := 0
-  /-- 0 nobody, 1 traffic, 2 player, 3 police, 4 racer, 5 fleeing target, 6 parked -/
+  /-- 0 nobody, 1 traffic, 2 player, 3 police, 4 racer, 5 fleeing target, 6 parked, 7 followed by the player -/
   role : Nat := 0
   /-- road the driver follows: from node a to node b, then to node c -/
   a : Nat := 0
@@ -248,6 +256,13 @@ structure World where
   heat : Float := 0
   seen : Float := 0
   copT : Float := 0
+  /-- can the police see the player, where did they see them last, and when did the player shoot -/
+  spot : Bool := false
+  lastSeen : V3 := V3.zero
+  shotT : Float := -100
+  /-- spike strips: centre, direction of travel, age -/
+  spikes : Array (V3 × V3 × Float) := #[]
+  spikeT : Float := 0
   grab : Float := 0
   chop : Option (V3 × V3 × Float) := none
   -- money, jobs, collection

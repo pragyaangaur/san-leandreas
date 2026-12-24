@@ -41,7 +41,7 @@ def act (k : Nat) (d : Float) : G Unit := do
   | 10 => modify fun s => { s with angry := !s.angry, cars := s.cars.map fun c => if c.role == 1 && !s.angry then { c with role := 5 } else if c.role == 5 && s.angry && s.job == 0 then { c with role := 1 } else c }
   | 11 => if d == 0 then
       sound 3 0.8
-      modify fun s => { s with armour := 100, me := { s.me with hp := 100 }, cars := s.cars.map fun c => if c.id == s.inCar then { c with hp := 100, fire := 0, b := if c.b.up.y < 0.4 then { c.b with q := Quat.yaw (yawOf c.b.fwd), p := c.b.p + ⟨0, 0.8, 0⟩, w := V3.zero } else c.b } else c }
+      modify fun s => { s with armour := 100, me := { s.me with hp := 100 }, cars := s.cars.map fun c => if c.id == s.inCar then { c with hp := 100, fire := 0, flats := 0, turbo := 1, b := if c.b.up.y < 0.4 then { c.b with q := Quat.yaw (yawOf c.b.fwd), p := c.b.p + ⟨0, 0.8, 0⟩, w := V3.zero } else c.b } else c }
   | 12 => if d == 0 then Jobs.clearThings
   | 13 => if d == 0 then modify fun s => { s with auto := !s.auto } else modify fun s => { s with auto := false, scale := clampF (s.scale + (if d > 0 then 0.1 else -0.1)) 0.3 1.0 }
   | 14 => if d != 0 then modify fun s => { s with volume := clampF (s.volume + (if d > 0 then 0.1 else -0.1)) 0.0 1.0, saveT := 0 }
