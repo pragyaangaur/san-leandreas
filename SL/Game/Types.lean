@@ -291,6 +291,16 @@ structure World where
   sndV : Float := 0
   siren : Float := 0
   audio : UInt32 := 0
+  /-- choices in the sandbox menu: vehicle, object, place, weather -/
+  opt : Array Nat := #[0, 0, 0, 0]
+  /-- ramps with their yaw and the address of their collision record -/
+  ramps : Array (V3 × Float × UInt32) := #[]
+  /-- way to the current target along the streets -/
+  route : Array V3 := #[]
+  target : Option V3 := none
+  lastJump : Float := 0
+  saveT : Float := 0
+  angry : Bool := false
   deriving Inhabited
 
 abbrev G := StateT World BaseIO

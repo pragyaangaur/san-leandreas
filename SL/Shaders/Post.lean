@@ -164,7 +164,7 @@ def uiFS : Sh Unit := do
   let a ← v (1 : E .f)
   let col ← v c.xyz
   let ty ← v (floor (k.x + 0.5))
-  ifel (ty ==. 0) (do
+  (ifel (ty ==. 0) (do
     let q ← v (abs l - hs + k.y)
     let d ← v <| length (max q 0) + min (max q.x q.y) 0 - k.y
     a ≔ sel (k.z >. 0) (smooth 0.75 (-0.75) (abs (d + k.z) - k.z)) (smooth 0.75 (-0.75) d)) do
@@ -177,11 +177,16 @@ def uiFS : Sh Unit := do
     let r ← v (length l)
     let an ← v <| fract (atan2 l.x (-l.y) / 6.28318 + 1.0)
     a ≔ smooth 0.75 (-0.75) (abs (r - hs.x + k.z) - k.z) * step an k.y) do
+  ifel (ty ==. 4) (do
+    -- arrow head that points up
+    let q ← v (l / hs)
+    let d ← v <| max (abs q.x * 1.75 - (q.y + 1.0) * 0.9) (q.y - 0.95 + (1.0 - abs q.x) * 0.55)
+    a ≔ smooth 0.10 (-0.04) d) do
     -- city map in a round or square frame; uv is in world map coordinates
     let m ← v (tex (samp "tMap") uv).xyz
     let r ← v (length l)
     a ≔ sel (k.y >. 0.5) (smooth 0.75 (-0.75) (r - hs.x)) 1
-    col ≔ m * c.xyz
+    col ≔ m * c.xyz)
   o0 ≔ v3w col (a * c.w)
 
 end Sh

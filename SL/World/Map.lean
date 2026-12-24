@@ -178,11 +178,13 @@ def addBox (cx cz hx hz y0 y1 yaw : Float) : BaseIO Unit := do
   let ex := if yaw == 0.0 then hx else r; let ez := if yaw == 0.0 then hz else r
   link (← boxHead) p (cx - ex - 1.0) (cz - ez - 1.0) (cx + ex + 1.0) (cz + ez + 1.0)
 
-/-- A road deck between two points, which can slope. -/
-def addDeck (a b : V3) (w : Float) : BaseIO Unit := do
+/-- A road deck between two points, which can slope. The answer is its record; a negative width at offset 24 switches it off. -/
+def newDeck (a b : V3) (w : Float) : BaseIO UInt32 := do
   let p ← Root.rawAlloc 32
   for (v, i) in [a.x, a.y, a.z, b.x, b.y, b.z, w].zipIdx do storeF32 (p + i.toUInt32 * 4) v
   link (← deckHead) p (fmin a.x b.x - w) (fmin a.z b.z - w) (fmax a.x b.x + w) (fmax a.z b.z + w)
+  return p
+def addDeck (a b : V3) (w : Float) : BaseIO Unit := do let _ ← newDeck a b w
 
 partial def deckGo (n : UInt32) (x z yref best : Float) : BaseIO Float := do
   if n == 0 then return best

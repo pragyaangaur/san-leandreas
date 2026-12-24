@@ -25,13 +25,15 @@ namespace Input
 def key (i : Input) (k : UInt32) : BaseIO Bool := return (← load8 (i.ptr + k)) != 0
 def hit (i : Input) (k : UInt32) : BaseIO Bool := return (← load8 (i.ptr + 256 + k)) != 0
 def fl (p k : UInt32) : BaseIO Float := loadF32 (p + 512 + k * 4)
-def read (p : UInt32) : BaseIO Input := do
+/-- the arrow keys belong to the sandbox menu while it is open -/
+def read (p : UInt32) (arrows : Bool) : BaseIO Input := do
   GL.input p
   let i : Input := { ptr := p, mdx := ← fl p 0, mdy := ← fl p 1, wheel := ← fl p 2, btn := (← fl p 3).toUInt32, clicked := (← fl p 4).toUInt32, w := ← fl p 5, h := ← fl p 6,
                      mx := ← fl p 7, my := ← fl p 8, pad := (← fl p 10) > 0.5 }
   let ax := fun (a b : Bool) => (if a then 1.0 else 0.0) - (if b then 1.0 else 0.0)
-  let kx := ax ((← i.key 68) || (← i.key 39)) ((← i.key 65) || (← i.key 37))
-  let ky := ax ((← i.key 87) || (← i.key 38)) ((← i.key 83) || (← i.key 40))
+  let ar := fun (k : UInt32) => (do return arrows && (← i.key k) : BaseIO Bool)
+  let kx := ax ((← i.key 68) || (← ar 39)) ((← i.key 65) || (← ar 37))
+  let ky := ax ((← i.key 87) || (← ar 38)) ((← i.key 83) || (← ar 40))
   if !i.pad then return { i with sx := kx, sy := ky, gas := fmax ky 0.0, brake := fmax (-ky) 0.0 }
   -- a standard gamepad: sticks at 11 to 14 and buttons from 15
   let lt ← fl p 21; let rt ← fl p 22
@@ -380,7 +382,7 @@ def onFoot (i : Input) (dt : Float) : G Unit := do
   let yaw := if aim || p.punch > 0.0 then dampA p.yaw s.cyaw 16.0 dt else if spd > 0.4 && !down then dampA p.yaw (yawOf v) 11.0 dt else p.yaw
   let ph := p.ph + dt * (if spd > 0.2 then 2.6 + 1.75 * spd else 0.0)
   if onG && spd > 1.0 && (ph / pi).floor != (p.ph / pi).floor then sound 6 (0.12 + spd * 0.03)
-  let cr ← i.key 17
+  let cr ← i.key 88
   p := { p with p := q, v, spd, yaw, ph, ground := onG || p.p.y < gy + 0.3, swim, aim := aimA, walkT := s.cpitch, punch := if p.punch > 1.0 then 0.0 else if p.punch > 0.0 then p.punch + dt * 3.0 else 0.0,
                 crouch := approach p.crouch (if cr && !run then 1.0 else 0.0) (dt * 5.0), act := if p.act == .down then .down else if spd > 0.2 then .walk else .idle }
   modify fun s => { s with me := { p with hp := s.me.hp } }
@@ -409,7 +411,7 @@ def driving (i : Input) (dt : Float) : G Unit := do
     else if s.airT > 0.0 then
       let d := s.airFrom.distF c.b.p
       if s.airT > 0.8 && d > 12.0 then
-        s := { s with bestJump := fmax s.bestJump d, cash := s.cash + (d * 3.0).toUInt32.toNat, cashShow := 3.0, note := s!"Jump: {d.toUInt32} m in {(s.airT * 10.0).toUInt32.toNat / 10}.{(s.airT * 10.0).toUInt32.toNat % 10} s", noteT := 3.0 }
+        s := { s with bestJump := fmax s.bestJump d, lastJump := d, cash := s.cash + (d * 3.0).toUInt32.toNat, cashShow := 3.0, note := s!"Jump: {d.toUInt32} m in {(s.airT * 10.0).toUInt32.toNat / 10}.{(s.airT * 10.0).toUInt32.toNat % 10} s", noteT := 3.0 }
       s := { s with airT := 0.0 }
   set s
 
@@ -417,7 +419,7 @@ def driving (i : Input) (dt : Float) : G Unit := do
 def doors (i : Input) : G Unit := do
   let s ← get
   if s.over > 0.0 || s.me.hp ≤ 0.0 then return
-  if (← i.hit 70) || (← i.hit 13) then
+  if ← i.hit 70 then
     if s.inCar != 0 then getOut else
       let mut best := 4.2; let mut k := 0
       for j in [0:s.cars.size] do

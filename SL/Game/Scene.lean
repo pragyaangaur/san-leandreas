@@ -185,6 +185,7 @@ def build (dt : Float) : G Unit := do
     let a := t.a + (l * k * 0.7) • d; let b := t.a + (l * fmin 1.0 (k * 0.7 + 0.35)) • d
     R.rib st a b (0.014 • (d.cross (a - eye)).norm) ⟨5, 3.2, 1.2⟩ 0.6
   if w.flash > 0.0 then R.lamp st (w.me.p + ⟨0, 2, 0⟩) 40 ((300.0 * w.flash) • (⟨1, 0.6, 0.25⟩ : V3)) V3.zero (-1)
+  if w.bolt > 0.05 then R.lamp st (eye + ⟨60, 90, 40⟩) 420 ((26000.0 * w.bolt * w.bolt) • (⟨0.75, 0.85, 1⟩ : V3)) V3.zero (-1)
   for m in w.marks do
     if (m.a - eye).len < 110.0 then R.rib st m.a m.b m.w V3.zero (0.5 * m.k)
   rain w st
