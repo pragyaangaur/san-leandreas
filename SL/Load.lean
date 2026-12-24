@@ -72,28 +72,28 @@ def step (l : Loaded) (i : Nat) : BaseIO (Loaded × Bool) := do
     let mut props := #[]
     for b in Props.builders do props := props.push (← single b)
     return ({ l with gfx := { l.gfx with cars, wheel, heli, rotor, blade, props } }, true)
-  if i ≤ 13 then
-    GL.progress "Shaping people" (0.36 + 0.03 * (i - 10).toFloat)
+  if i ≤ 17 then
+    GL.progress "Shaping people" (0.36 + 0.015 * (i - 10).toFloat)
     let work ← if l.pixels == 0 then Root.rawAlloc 3000000 else pure l.pixels
     let m ← single (Human.build (i - 10) work)
     return ({ l with pixels := work, gfx := { l.gfx with peds := l.gfx.peds.push m } }, true)
-  if i ≤ 17 then
-    GL.progress "Drawing up the city" (0.5 + 0.04 * (i - 14).toFloat)
-    let ((), plan) ← (City.plan l.gfx.fontAdv (i - 14)).run l.plan
+  if i ≤ 21 then
+    GL.progress "Drawing up the city" (0.5 + 0.04 * (i - 18).toFloat)
+    let ((), plan) ← (City.plan l.gfx.fontAdv (i - 18)).run l.plan
     return ({ l with plan }, true)
-  if i ≤ 26 then
-    GL.progress "Pouring concrete" (0.66 + 0.025 * (i - 18).toFloat)
-    if i == 18 then Mesh.start
-    let chunks ← City.emitChunks l.plan ((i - 18) * 49) ((i - 17) * 49) l.chunks
+  if i ≤ 30 then
+    GL.progress "Pouring concrete" (0.66 + 0.025 * (i - 22).toFloat)
+    if i == 22 then Mesh.start
+    let chunks ← City.emitChunks l.plan ((i - 22) * 49) ((i - 21) * 49) l.chunks
     return ({ l with chunks }, true)
-  if i == 27 then
+  if i == 31 then
     GL.progress "Sending it to the graphics card" 0.9
     GL.log s!"city: {l.chunks.size} areas, {(← B.count).toNat} vertices, {(← B.icount).toNat / 3} triangles, {l.plan.spots.size} objects"
     let city ← Mesh.finish false
     return ({ l with gfx := { l.gfx with city, chunks := l.chunks } }, true)
-  if i ≤ 31 then
-    GL.progress "Printing the map" (0.92 + 0.02 * (i - 28).toFloat)
-    City.mapRows l.pixels ((i - 28) * 192) ((i - 27) * 192)
+  if i ≤ 35 then
+    GL.progress "Printing the map" (0.92 + 0.02 * (i - 32).toFloat)
+    City.mapRows l.pixels ((i - 32) * 192) ((i - 31) * 192)
     return (l, true)
   City.mapMarks l.pixels l.plan
   let map ← GL.texture City.mapN City.mapN 0 0 1 0 1

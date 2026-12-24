@@ -101,7 +101,7 @@ namespace R
 structure Stage where
   /-- uniform block -/
   ubo : UInt32
-  /-- per mesh instance lists: 20 props, 8 cars, wheel, helicopter, rotor, blade, 4 people -/
+  /-- per mesh instance lists: 20 props, 8 cars, wheel, helicopter, rotor, blade, 8 people -/
   inst : UInt32
   bones : UInt32
   lamps : UInt32
@@ -420,7 +420,7 @@ def frame (g : Gfx) (t : Targets) (s : Stage) (v : View) (scrW scrH : UInt32) : 
   if np > 0 then GL.texUpload g.bones 40 128 7 (s.bones + 16)
   for (l, me) in instMeshes g do let _ ← uploadInst s l me
   for (l, me) in plantMeshes g do let _ ← uploadInst s l me
-  for i in [0:4] do let _ ← uploadInst s (pedL + i.toUInt32) g.peds[i]!
+  for i in [0:8] do let _ ← uploadInst s (pedL + i.toUInt32) g.peds[i]!
   -- shadow cascades; the two far ones take turns
   GL.state 1 0 0
   GL.polyOffset 1.6 2.0
@@ -447,7 +447,7 @@ def frame (g : Gfx) (t : Targets) (s : Stage) (v : View) (scrW scrH : UInt32) : 
         GL.useProg p.sInst; GL.um4 "uSM" sm
         for (l, me) in instMeshes g do if l != Props.lamp.toUInt32 || i < 2 then drawInst s l me
         GL.useProg p.sPed; GL.um4 "uSM" sm; GL.bindTex "tBones" 3 g.bones
-        if i < 2 then for k in [0:4] do drawInst s (pedL + k.toUInt32) g.peds[k]!
+        if i < 2 then for k in [0:8] do drawInst s (pedL + k.toUInt32) g.peds[k]!
       GL.useProg p.sPlant; GL.um4 "uSM" sm
       for (l, me) in plantMeshes g do drawInst s l me
     else Mem.copy (U (5 + i.toUInt32)) (m + 512 + i.toUInt32 * 64) 64
@@ -461,7 +461,7 @@ def frame (g : Gfx) (t : Targets) (s : Stage) (v : View) (scrW scrH : UInt32) : 
   GL.useProg p.gInst
   for (l, me) in instMeshes g do drawInst s l me
   GL.useProg p.gPed; GL.bindTex "tBones" 3 g.bones
-  for k in [0:4] do drawInst s (pedL + k.toUInt32) g.peds[k]!
+  for k in [0:8] do drawInst s (pedL + k.toUInt32) g.peds[k]!
   GL.useProg p.gStatic; GL.bindTex "tFont" 0 g.font
   GL.bindVao g.city.vao
   for c in g.chunks do if boxVis fr c.lo c.hi then GL.drawElems c.count (c.first * 4) 0

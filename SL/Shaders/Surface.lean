@@ -352,6 +352,8 @@ def shop (s : Surf) (V : E .v3) : Sh Unit := do
   s.rough ≔ mix (0.7 : E .f) 0.05 pane
   s.metal ≔ pane
 
+-- this one function holds every surface, so it needs more elaboration time than the default
+set_option maxHeartbeats 1200000 in
 def surfFS (k : Kind) : Sh Unit := do
   let isP := k == .plant || k == .static
   let toCam ← v <| camPos - vW
@@ -478,25 +480,124 @@ def surfFS (k : Kind) : Sh Unit := do
       shared s is dist
   | .ped => do
     -- iCol packs four colours: skin, top, bottom and hair or shoes
-    let reg ← v vMat.x
+    let r0 ← v vMat.x
+    let bone ← v vMat.y
     let unpack (x : E .f) : E .v3 := vec3 (floor (x / 65536.0)) (floor (mod x 65536 / 256.0)) (mod x 256) / 255.0
-    let skin ← v <| unpack vICol.x
-    let c ← v <| sel (reg <. 0.5) skin (sel (reg <. 1.5) (unpack vICol.y) (sel (reg <. 2.5) (unpack vICol.z) (sel (reg <. 3.5) (unpack vICol.w) (vec3 0.05 0.045 0.045))))
-    s.alb ≔ c * c * (0.86 + 0.28 * noise3 (vLoc * vec3 7 3 7))
-    s.rough ≔ sel (reg <. 0.5) (0.52 : E .f) (sel (reg <. 2.5) 0.92 (sel (reg <. 3.5) 0.72 0.45))
-    s.trans ≔ sel (reg <. 0.5) (0.22 : E .f) 0
-    -- folds in cloth
-    iff (reg >. 0.5 &&. (reg <. 2.5)) do
-      s.n ≔ bump s.n ((noise3 (vLoc * vec3 9 4 9) + 0.4 * noise3 (vLoc * 24.0)) * 0.012) vW
-    -- eyes and brows on the front of the head
-    iff (reg <. 0.5 &&. (vLoc.y >. 1.55 &&. (vLoc.z >. 0.05))) do
-      let e ← v <| length (vec2 ((abs vLoc.x - 0.031) * 1.0) ((vLoc.y - 1.672) * 1.9))
-      s.alb ≔ mix s.alb (vec3 0.8 0.78 0.75) (smooth 0.0145 0.0125 e)
-      s.alb ≔ mix s.alb (vec3 0.03 0.02 0.015) (smooth 0.0075 0.006 e)
-      let b ← v <| smooth 0.004 0.002 (abs (vLoc.y - 1.694 + 6.0 * (abs vLoc.x - 0.032) * (abs vLoc.x - 0.032))) * band 0.014 0.05 (abs vLoc.x)
-      s.alb ≔ mix s.alb (vec3 0.05 0.035 0.025) (b * 0.85)
-      let l ← v <| smooth 0.0045 0.002 (abs (vLoc.y - 1.603)) * smooth 0.028 0.022 (abs vLoc.x)
-      s.alb ≔ mix s.alb (vec3 0.32 0.1 0.09) (l * 0.7)
+    let L ← v vLoc
+    let ax ← v <| abs L.x
+    let is' (n : Nat) : E .b := abs (r0 - lit .f n.toFloat) <. 0.5
+    -- each kind of surface as a mask, taken from the mesh first
+    let fem ← v <| sel (is' 8) (1 : E .f) 0
+    let skin ← v <| sel (is' 0 ||. is' 8) (1 : E .f) 0
+    let hair ← v <| sel (is' 3) (1 : E .f) 0
+    let shoe ← v <| sel (is' 4) (1 : E .f) 0
+    let gear ← v <| sel (is' 5) (1 : E .f) 0
+    let pants ← v <| sel (is' 2) (1 : E .f) 0
+    let suit ← v <| sel (is' 7) (1 : E .f) 0
+    let shirt ← v <| sel (is' 1 ||. (is' 7 ||. (is' 9 ||. is' 10))) (1 : E .f) 0
+    let hn ← v <| noise3 (L * vec3 130 24 130)
+    let fine ← v <| smooth 9.0 1.5 dist
+    -- then the edges are drawn again for every pixel
+    iff (L.y >. 1.52 &&. (gear <. 0.5)) do
+      let front ← v <| smooth (-0.035) 0.045 L.z
+      let line ← v <| mix (1.585 : E .f) (1.742 - ax * ax * 5.0) front + (hn - 0.5) * 0.012
+      -- in front of the ears the hair ends above the cheek
+      line ≔ max line (sel (L.z >. (-0.012) &&. (ax >. 0.05)) (1.690 : E .f) 0)
+      let up ← v <| smooth (-0.0025) 0.0025 (L.y - line)
+      let beard ← v <| sel (hair >. 0.5 &&. (L.y <. 1.66 &&. (L.z >. (-0.005)))) (1 : E .f) 0
+      let long ← v <| sel (hair >. 0.5 &&. (L.z <. 0.012)) (1 : E .f) 0
+      hair ≔ max (max up long) (beard * (1.0 - smooth 0.012 0.008 (abs (L.y - 1.610)) * smooth 0.024 0.020 ax))
+      skin ≔ 1.0 - hair
+      shirt ≔ (0 : E .f)
+    iff (bone <. 2.5 &&. (L.y >. 1.42 &&. (L.y <. 1.52 &&. (hair <. 0.5 &&. (gear <. 0.5))))) do
+      let c ← v <| smooth (-0.002) 0.002 (1.497 + ax * 0.10 - smooth 0.0 0.06 L.z * 0.030 - L.y)
+      shirt ≔ c
+      skin ≔ 1.0 - c
+    iff ((is' 1 ||. is' 2) &&. (L.y <. 1.06 &&. (L.y >. 0.80 &&. (ax <. 0.215)))) do
+      shirt ≔ smooth (-0.0015) 0.0015 (L.y - 0.945)
+      pants ≔ 1.0 - shirt
+    iff ((is' 0 ||. (is' 8 ||. (is' 1 ||. is' 9))) &&. ((abs (bone - 3.0) <. 0.5 ||. (abs (bone - 5.0) <. 0.5)) &&. (ax >. 0.15))) do
+      shirt ≔ smooth (-0.0015) 0.0015 (L.y - 1.238)
+      skin ≔ 1.0 - shirt
+    iff ((is' 0 ||. (is' 8 ||. is' 10)) &&. ((abs (bone - 4.0) <. 0.5 ||. (abs (bone - 6.0) <. 0.5)) &&. (L.y <. 0.95))) do
+      let c ← v <| sel (is' 10) (1 : E .f) (smooth (-0.0015) 0.0015 (L.y - 0.902))
+      shirt ≔ c * sel (vMat.w >. 300.0) 0 1
+      skin ≔ 1.0 - shirt
+    let sk ← v <| unpack vICol.x
+    sk ≔ sk * sk
+    let tp ← v <| unpack vICol.y
+    let id ← v <| fract (vICol.y * 0.0137 + vICol.z * 0.0071)
+    tp ≔ tp * tp
+    let lg ← v <| unpack vICol.z
+    lg ≔ lg * lg
+    let hr ← v <| unpack vICol.w
+    hr ≔ hr * hr
+    -- skin: warmer where blood is close to the surface
+    let warm ← v <| smooth 0.035 0.0 (length (vec2 (ax - 0.040) (L.y - 1.648))) * step 0.03 L.z + smooth 0.022 0.0 (length (L - vec3 0 1.646 0.10)) + 0.6 * smooth 0.80 0.76 L.y
+    let skinC ← v <| sk * (0.92 + 0.16 * noise3 (L * 38.0)) * mix (1 : E .v3) (vec3 1.10 0.80 0.76) (warm * 0.55)
+    -- cloth: plain, striped, checked or with a print, chosen by the colours
+    let cloth ← v tp
+    iff (is' 1) do
+      let st ← v <| smooth 0.42 0.46 (abs (fract (L.y * 17.0) - 0.5) * 2.0)
+      let ck ← v <| 0.5 * smooth 0.30 0.36 (abs (fract (L.y * 13.0) - 0.5) * 2.0) + 0.5 * smooth 0.30 0.36 (abs (fract (L.x * 13.0) - 0.5) * 2.0)
+      let pr ← v <| smooth 0.052 0.049 (length ((L.xy - vec2 0 1.27) * vec2 1.0 1.25)) * step 0.05 L.z
+      cloth ≔ sel (id <. 0.24) (mix tp (tp * 0.25 + 0.42) st) (sel (id <. 0.40) (tp * (0.45 + 0.75 * ck)) (sel (id <. 0.62) (mix tp (vec3 0.75 0.72 0.66) (pr * 0.85)) tp))
+    iff (is' 9) do
+      let q ← v <| L.xy * 15.0 + vec2 0 (L.z * 9.0)
+      cloth ≔ mix tp (tp * 0.3 + vec3 0.5 0.46 0.40) (smooth 0.20 0.16 (length (fract q - 0.5)))
+    -- a suit shows a white shirt and a tie between the lapels
+    iff (suit >. 0.5 &&. (L.z >. 0.03 &&. (L.y >. 1.12))) do
+      let w ← v <| (L.y - 1.12) * 0.215
+      let open' ← v <| smooth 0.002 (-0.002) (ax - w)
+      let tie ← v <| smooth 0.002 (-0.002) (ax - 0.016 - 0.03 * smooth 1.44 1.10 L.y * 0.6)
+      let lapel ← v <| smooth 0.0025 0.0 (abs (ax - w - 0.030))
+      cloth ≔ mix (cloth * (1.0 - 0.45 * lapel)) (mix (vec3 0.70 0.70 0.68) (vec3 0.24 0.02 0.03) tie) open'
+    iff (suit >. 0.5 &&. (L.z >. 0.03 &&. (L.y <. 1.12))) do
+      cloth *≔ 1.0 - 0.5 * smooth 0.0022 0.0 ax
+    -- trousers: seams, pockets and worn knees; shoes: a light sole
+    let seam ← v <| smooth 0.0025 0.0008 (abs (L.z + 0.004)) * smooth 0.07 0.09 (abs (ax - 0.10) + 0.05)
+    let leg ← v <| lg * (0.86 + 0.24 * noise3 (L * vec3 60 14 60)) * (1.0 + 0.22 * smooth 0.09 0.0 (abs (L.y - 0.50)) * step 0.02 L.z) * (1.0 - 0.35 * seam)
+    let shoeC ← v <| mix (sel (id >. 0.5) (vec3 0.035 0.03 0.03) (vec3 0.42 0.42 0.44)) (vec3 0.62 0.61 0.58) (smooth 0.026 0.022 L.y)
+    let gearC ← v <| vec3 0.016 0.019 0.030 * (0.8 + 0.4 * noise3 (L * 60.0))
+    iff (gear >. 0.5 &&. (L.z >. 0.10 &&. (abs (L.y - 1.33) <. 0.018 &&. (L.x >. 0.035 &&. (L.x <. 0.075))))) do gearC ≔ vec3 0.75 0.62 0.25
+    let strand ← v <| noise3 (L * vec3 210 26 210)
+    let hairC ← v <| hr * (0.55 + 0.9 * strand)
+    let sum ← v <| max (skin + hair + shoe + gear + pants + shirt) 0.001
+    s.alb ≔ (skinC * skin + hairC * hair + shoeC * shoe + gearC * gear + leg * pants + cloth * shirt) / sum
+    s.rough ≔ (0.50 * skin + 0.46 * hair + 0.42 * shoe + 0.62 * gear + 0.90 * pants + (0.88 - 0.2 * suit) * shirt) / sum
+    s.trans ≔ 0.26 * skin
+    -- folds gather at the waist, the elbows and the knees
+    let knee ← v <| smooth 0.12 0.0 (abs (L.y - 0.50)) + smooth 0.10 0.0 (abs (L.y - 1.14)) + smooth 0.14 0.0 (abs (L.y - 0.98)) + 0.35
+    let fold ← v <| (noise3 (L * vec3 11 5 11 + id * 9.0) + 0.5 * noise3 (L * vec3 26 9 26)) * 0.016 * knee
+    s.n ≔ bump s.n (fold * (shirt + pants) + (hn * 0.004 * hair + noise3 (L * 420.0) * 0.0004 * skin) * fine) vW
+    -- face: eyes with lids, brows, lips
+    iff (skin >. 0.5 &&. (L.y >. 1.57 &&. (L.z >. 0.045))) do
+      let e ← v <| vec2 (ax - 0.0315) (L.y - 1.6765)
+      let lid ← v <| 0.0072 - e.x * e.x * 26.0 + e.x * 0.05
+      let eye ← v <| smooth 0.0009 (-0.0009) (abs e.y - lid) * smooth 0.0160 0.0145 (abs e.x)
+      let ir ← v <| length (e - vec2 (-0.0008) 0.0006)
+      let irisC ← v <| mix (vec3 0.10 0.05 0.02) (sel (id >. 0.6) (vec3 0.07 0.13 0.16) (vec3 0.09 0.11 0.04)) (step 0.45 id)
+      let ball ← v <| mix (vec3 0.62 0.60 0.58) irisC (smooth 0.0068 0.0060 ir)
+      ball ≔ mix ball (0.004 : E .v3) (smooth 0.0032 0.0026 ir)
+      s.alb ≔ mix s.alb ball eye
+      s.rough ≔ mix s.rough 0.12 eye
+      let lash ← v <| smooth 0.0016 0.0004 (abs (e.y - lid)) * smooth 0.0185 0.0150 (abs e.x)
+      s.alb ≔ mix s.alb (vec3 0.012 0.008 0.007) (lash * (0.65 + 0.3 * fem))
+      let sh ← v <| smooth 0.0045 0.0 (abs (e.y - lid - 0.0045)) * smooth 0.018 0.012 (abs e.x)
+      s.alb *≔ 1.0 - 0.30 * sh
+      let by' ← v <| L.y - 1.6985 + 9.0 * (ax - 0.036) * (ax - 0.036) - 0.05 * (ax - 0.03)
+      let brow ← v <| smooth (0.0042 - 0.0016 * fem) 0.0014 (abs by') * band 0.013 0.051 ax * (0.65 + 0.5 * hn)
+      s.alb ≔ mix s.alb (hr * 0.7) (sat brow * 0.9)
+      let lp ← v <| L.y - 1.6105
+      let w ← v <| 0.0245 - 0.002 * fem
+      let up' ← v <| 0.0062 * (1.0 - (ax / w) * (ax / w)) + 0.0012 * smooth 0.0 0.008 ax
+      let lips ← v <| smooth 0.0010 (-0.0010) (max (lp - up') (-lp - 0.0080 * (1.0 - (ax / w) * (ax / w))))  * smooth w (w - 0.002) ax
+      s.alb ≔ mix s.alb (sk * mix (vec3 0.80 0.56 0.54) (vec3 0.95 0.36 0.38) fem) lips
+      s.rough ≔ mix s.rough 0.34 lips
+      s.alb *≔ 1.0 - 0.65 * smooth 0.0013 0.0002 (abs lp) * smooth w (w - 0.004) ax
+      s.alb *≔ 1.0 - 0.6 * smooth 0.0050 0.0030 (length (vec2 (ax - 0.0085) (L.y - 1.6345)))
+      -- a shadow of stubble on some men
+      s.alb *≔ 1.0 - (1.0 - fem) * step 0.5 id * 0.26 * smooth 1.632 1.618 L.y * (1.0 - lips)
   -- write the geometry buffer
   outp 0 .v4 "g0" ≔ v3w (sqrt (sat s.alb)) s.trans
   outp 1 .v4 "g1" ≔ v22 (octE s.n) (vec2 (clamp s.rough 0.03 1) s.metal)

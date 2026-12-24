@@ -13,13 +13,13 @@ def pick (a : Array UInt32) (s k : UInt32) : UInt32 := a.getD (rndI s k a.size.t
 
 /-- a citizen with random looks -/
 def make (seed : UInt32) (id : Nat) (p : V3) (yaw : Float) : Ped :=
-  { p, yaw, id, ph := rnd seed 9 * 6.0, style := (rndI seed 1 4).toNat, skin := pick skins seed 2, top := pick tops seed 3, leg := pick legs seed 4, hair := pick hairs seed 5,
+  { p, yaw, id, ph := rnd seed 9 * 6.0, style := #[0, 0, 1, 1, 2, 3, 3, 4, 5, 6].getD (rndI seed 1 10).toNat 0, skin := pick skins seed 2, top := pick tops seed 3, leg := pick legs seed 4, hair := pick hairs seed 5,
     walkT := rnd seed 6 }
 def cop (id : Nat) (p : V3) (yaw : Float) (gun : Nat) : Ped :=
-  { make (id * 7 + 3).toUInt32 id p yaw with role := 1, act := .chase, style := 2 + id % 2, top := rgb24 36 46 78, leg := rgb24 26 30 44, gun, hp := 90 }
+  { make (id * 7 + 3).toUInt32 id p yaw with role := 1, act := .chase, style := 7, top := rgb24 36 46 78, leg := rgb24 26 30 44, gun, hp := 90 }
 def thug (id : Nat) (p : V3) (yaw : Float) : Ped :=
-  { make (id * 5 + 1).toUInt32 id p yaw with role := 2, act := .idle, top := rgb24 120 40 140, leg := rgb24 34 32 40, gun := if id % 3 == 0 then 2 else 1, hp := 80 }
-def hero : Ped := { style := 2, skin := rgb24 198 146 112, top := rgb24 226 112 62, leg := rgb24 44 54 82, hair := rgb24 30 24 22, role := 4, hp := 100 }
+  { make (id * 5 + 1).toUInt32 id p yaw with role := 2, act := .idle, style := if id % 3 == 0 then 6 else if id % 3 == 1 then 4 else 0, top := rgb24 120 40 140, leg := rgb24 34 32 40, gun := if id % 3 == 0 then 2 else 1, hp := 80 }
+def hero : Ped := { style := 0, skin := rgb24 198 146 112, top := rgb24 226 112 62, leg := rgb24 44 54 82, hair := rgb24 30 24 22, role := 4, hp := 100 }
 
 @[inline] def rx (a : Float) : Quat := ⟨(a * 0.5).sin, 0, 0, (a * 0.5).cos⟩
 @[inline] def ry (a : Float) : Quat := ⟨0, (a * 0.5).sin, 0, (a * 0.5).cos⟩
