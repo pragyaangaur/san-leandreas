@@ -308,7 +308,7 @@ def holdUp (dt : Float) (act : Bool) : G String := do
     return s!"FILLING THE BAG   {(fmin 100.0 (t * 10.0)).toUInt32}%"
   if s.inCar != 0 then return ""
   for h : k in [0:tills.size] do
-    if tills[k].dist me < 3.4 then
+    if tills[k].dist me < 4.2 then
       if s.robGone.getD k 0.0 > s.time then return "The till is still empty"
       if s.gun == 0 || s.gun == 5 then return "Take a gun in your hand to rob this kiosk"
       if act then
