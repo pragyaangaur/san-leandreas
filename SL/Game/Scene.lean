@@ -33,7 +33,7 @@ def spots (w : World) (st : R.Stage) (night : Float) : G Unit := do
         R.add st q.kind ⟨c, 0, -s⟩ ⟨0, q.scale, 0⟩ ⟨s, 0, c⟩ q.pos V3.zero col.x col.y col.z 0 0 0 night 0
         if q.kind == 3 && night > 0.02 && d2 < 24000.0 then
           let o := q.pos + (⟨2.4 * s, 7.35, 2.4 * c⟩ : V3)
-          R.lamp st o 19.0 ((26.0 * night) • (⟨1.0, 0.70, 0.40⟩ : V3)) ⟨0, -1, 0⟩ 0.12
+          R.lamp st o 19.0 ((95.0 * night) • (⟨1.0, 0.70, 0.40⟩ : V3)) ⟨0, -1, 0⟩ 0.12
           glow st o 0.7 ⟨1, 0.7, 0.4⟩ (0.5 * night)
         if q.kind == 4 && d2 < 26000.0 then
           -- find the junction, then show the light for this arm
@@ -90,7 +90,7 @@ def car (w : World) (st : R.Stage) (c : Car) (dt night : Float) : BaseIO Unit :=
       let near := d < 80.0
       for s in (if near then [1.0, -1.0] else [0.0]) do
         let p := o + (s * 0.62) • x + (sh.nose * 0.85) • y + (h - 0.1) • z
-        R.lamp st p (if near then 34.0 else 24.0) ((if near then 26.0 else 32.0) • (⟨1, 0.93, 0.8⟩ : V3)) (z - (0.10 : Float) • y).norm 0.80
+        R.lamp st p (if near then 34.0 else 24.0) ((if near then 190.0 else 220.0) • (⟨1, 0.93, 0.8⟩ : V3)) (z - (0.13 : Float) • y).norm 0.86
         if (-(z.dot e)) > 0.0 then glow st (p + (0.15 : Float) • z) (0.35 + 0.004 * d) ⟨1, 0.93, 0.82⟩ (1.5 * sat (-(z.dot e) / d))
       if near then R.lamp st (o + (sh.tail * 0.8) • y - (h + 0.35) • z) 5.0 ((if braking then 5.0 else 1.4) • (⟨1, 0.05, 0.03⟩ : V3)) V3.zero (-1)
     if siren then
@@ -102,7 +102,7 @@ def car (w : World) (st : R.Stage) (c : Car) (dt night : Float) : BaseIO Unit :=
 
 def rain (w : World) (st : R.Stage) : BaseIO Unit := do
   if w.rain < 0.05 then return
-  let n := (430.0 * w.rain).toUInt32.toNat
+  let n := (900.0 * w.rain).toUInt32.toNat
   let eye := w.ceye
   let v := (⟨1.6, -17.0, 0.7⟩ : V3) - (0.35 : Float) • w.me.v
   let dir := v.norm
@@ -114,9 +114,9 @@ def rain (w : World) (st : R.Stage) : BaseIO Unit := do
     let y := wrap (rnd q 2 * 14.0 + v.y * w.time) eye.y 14.0
     let z := wrap (rnd q 3 * 22.0 + v.z * w.time) eye.z 22.0
     let a : V3 := ⟨x, y, z⟩
-    let wd := (0.0035 : Float) • ((a - eye).cross dir).norm
+    let wd := (0.0055 : Float) • ((a - eye).cross dir).norm
     let l := 0.55 + 0.3 * rnd q 4
-    R.rib st a (a + l • dir) wd (0.4 • (⟨0.7, 0.78, 0.9⟩ : V3)) (0.13 * w.rain)
+    R.rib st a (a + l • dir) wd (0.4 • (⟨0.7, 0.78, 0.9⟩ : V3)) (0.30 * w.rain)
 
 /-- fill all lists for this frame -/
 def build (dt : Float) : G Unit := do

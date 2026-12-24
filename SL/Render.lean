@@ -384,10 +384,10 @@ def frame (g : Gfx) (t : Targets) (s : Stage) (v : View) (scrW scrH : UInt32) : 
   -- at night the moon takes over as the light with shadows
   let light := if sun.y > -0.06 then (⟨sun.x, fmax sun.y 0.035, sun.z⟩ : V3).norm else (⟨-sun.x, fmax (-sun.y) 0.3, -sun.z + 0.35⟩ : V3).norm
   let tint := sunTint sun.y
-  let dim := 1.0 - 0.78 * smoothF 0.62 1.0 v.cover
+  let dim := (1.0 - 0.78 * smoothF 0.62 1.0 v.cover) * (1.0 - 0.6 * v.rain)
   let sunC := if sun.y > -0.06 then (11.5 * dim) * (⟨tint.x, tint.y * 0.96, tint.z * 0.90⟩ : V3) else (0.11 * dim * smoothF (-0.06) (-0.16) sun.y) * (⟨0.62, 0.78, 1.0⟩ : V3)
   let dayK := smoothF (-0.16) 0.35 sun.y
-  let amb := dayK * (⟨0.62, 0.82, 1.15⟩ : V3) + (⟨0.022, 0.026, 0.04⟩ : V3) + ((1.0 - (sun.y * 4.0).abs |> sat) * 0.16) * (⟨1.0, 0.6, 0.5⟩ : V3)
+  let amb := (1.0 - 0.4 * v.rain) * dayK * (⟨0.62, 0.82, 1.15⟩ : V3) + (⟨0.022, 0.026, 0.04⟩ : V3) + ((1.0 - (sun.y * 4.0).abs |> sat) * 0.16) * (⟨1.0, 0.6, 0.5⟩ : V3)
   for i in [0:4] do cascade (U (5 + i.toUInt32)) (m + 128) v light i
   let q := U 9
   put4 q v.eye.x v.eye.y v.eye.z v.time

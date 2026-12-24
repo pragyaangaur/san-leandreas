@@ -473,6 +473,15 @@ def camera (i : Input) (dt : Float) : G Unit := do
   let g ← Map.groundY eye.x eye.z (eye.y + 0.6)
   let floor := fmax (g + 0.3) 0.45
   if eye.y < floor then eye := ⟨eye.x, floor, eye.z⟩
+  -- a car behind the player must not fill the picture, so the camera rises over it
+  let mut lift := 0.0
+  if s.camMode != 2 then
+    for c in s.cars do
+      if c.id != s.inCar then
+        let l := c.b.q.conj.rot (eye - c.b.p)
+        if l.x.abs < c.b.h.x + 0.8 && l.z.abs < c.b.h.z + 0.8 && l.y.abs < 1.9 then lift := fmax lift (1.9 - l.y)
+  s := { s with cdist := damp s.cdist lift 6.0 dt }
+  eye := eye + ⟨0, s.cdist, 0⟩
   set { s with ceye := eye, shake := fmax 0.0 (s.shake - dt * 1.5),
                v := { s.v with eye, right := r, up := u, back, fov := damp s.v.fov (fov * lerpF 1.0 0.62 (1.0 - (s.zoom - 0.62) / 0.38 |> sat)) 9.0 dt, player := s.me.p } }
 

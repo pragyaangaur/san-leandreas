@@ -108,7 +108,9 @@ def skyFS : Sh Unit := do
   let fade ← v <| exp (-(t0 / 16000.0))
   let tr ← v <| mix 1 trans fade
   let hazy ← v <| col * tr + acc * fade
-  o0 ≔ v3w (max hazy 0) tr
+  -- rain clouds take the colour out of the whole sky
+  hazy ≔ mix hazy (vec3 0.80 0.93 1.06 * (dot hazy (vec3 0.3 0.5 0.2) * 0.5)) (rain * 0.88)
+  o0 ≔ v3w (max hazy 0) (tr * (1.0 - rain * 0.9))
 where
   uCamXZ : E .v3 := vec3 (camPos.x) (camPos.z) 0
 

@@ -220,7 +220,8 @@ def lampFS : Sh Unit := do
   let al ← v <| max (b.z * b.z) 0.012
   let F ← v <| f0 + (1.0 - f0) * pow (1.0 - sat (dot vv h)) 5
   let spec ← v <| F * min (dGGX (sat (dot n h)) al * vSmith (max (dot n vv) 0.01) nl al) 30
-  o0 ≔ v3w ((alb * (1.0 - b.w) * 0.3183 + spec) * lc.xyz * (nl * att * cone)) 0
+  -- asphalt is so dark that the diffuse part gets a push, or lamps would only show as reflections
+  o0 ≔ v3w ((alb * (1.0 - b.w) * 0.95 + spec) * lc.xyz * (nl * att * cone)) 0
 
 /-! ## Light shafts: march through the shadow map at half resolution -/
 def shaftFS : Sh Unit := do

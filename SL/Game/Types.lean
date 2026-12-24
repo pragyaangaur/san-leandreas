@@ -226,7 +226,8 @@ structure World where
   -- camera
   cyaw : Float := 0
   cpitch : Float := -0.12
-  cdist : Float := 6
+  /-- how far the camera rises to clear a car -/
+  cdist : Float := 0
   ceye : V3 := V3.zero
   shake : Float := 0
   idle : Float := 0

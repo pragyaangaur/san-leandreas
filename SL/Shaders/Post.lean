@@ -120,7 +120,7 @@ def finalFS : Sh Unit := do
   c ≔ mix c (texL tBloom uv 0).xyz (0.045 + 0.04 * night + 0.03 * rain)
   let l ← v (exp2 (texL tLum (vec2 0.5 0.5) 0).x)
   -- partial adaptation keeps the night dark
-  let ex ← v <| 0.30 / pow (max l 0.004) 0.74 * mix (1 : E .f) 0.6 night
+  let ex ← v <| 0.30 / pow (max l 0.004) 0.74 * mix (1 : E .f) 0.44 night
   c *≔ ex * grade.y
   let q ← v (uv - 0.5)
   c *≔ 1.0 - dot q q * 0.55
