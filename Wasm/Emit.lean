@@ -250,6 +250,8 @@ def emitCall (c : Name) (ys : Array Arg) : F (Array I) := do
       let some a := args[0]? | return #[]
       let some b := args[1]? | return #[]
       return #[b, a, .callInd { params := #[.i32], res := some .i32 }]
+    let math := ["sin", "cos", "tan", "asin", "acos", "atan", "atan2", "exp", "pow", "round", "exp2", "log2", "tanh"].contains sym
+    let sym := if math then "js_" ++ sym else if sym == "log" then "js_ln" else sym
     if sym.startsWith "js_" then
       let unit := d.resultType matches .tagged
       unless (← getThe St).seen.contains c do

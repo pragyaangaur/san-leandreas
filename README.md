@@ -1,4 +1,4 @@
-# Axiom Bay
+# San Leandreas
 
 An open-world driving and crime sandbox whose game, physics, city, shaders and WebAssembly compiler are all written in Lean 4.
 

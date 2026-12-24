@@ -1,12 +1,12 @@
-name = "axiombay"
+name = "sanleandreas"
 version = "0.1.0"
-defaultTargets = ["Wasm", "Axiom", "wasmc"]
+defaultTargets = ["Wasm", "SL", "wasmc"]
 
 [[lean_lib]]
 name = "Wasm"
 
 [[lean_lib]]
-name = "Axiom"
+name = "SL"
 
 [[lean_exe]]
 name = "wasmc"
