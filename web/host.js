@@ -7,6 +7,9 @@ const fail = t => { msg.textContent = t; msg.classList.add('bad'); console.error
 canvas.addEventListener('webglcontextlost', () => { window.pause && window.pause(true); boot.classList.remove('done'); fail('The graphics card dropped the game. Reload the page to go on.'); });
 if (!gl) fail('This browser does not offer WebGL 2, which the game needs.');
 gl.getExtension('EXT_color_buffer_float'); gl.getExtension('OES_texture_float_linear');
+// Flat values come from the last corner of a triangle in WebGL and from the first one in Metal. Without this extension the driver
+// keeps a rewritten copy of the index buffer for every draw call, which cost gigabytes. With it, indices are rotated once at upload.
+const pv = gl.getExtension('WEBGL_provoking_vertex'); if (pv) pv.provokingVertexWEBGL(pv.FIRST_VERTEX_CONVENTION_WEBGL);
 const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
 
 let mem, ex, U8;
@@ -24,6 +27,8 @@ const F = [
   [gl.RG16F, gl.RG, gl.HALF_FLOAT], [gl.R8, gl.RED, gl.UNSIGNED_BYTE], [gl.DEPTH_COMPONENT32F, gl.DEPTH_COMPONENT, gl.FLOAT],
   [gl.R16F, gl.RED, gl.HALF_FLOAT], [gl.RGBA32F, gl.RGBA, gl.FLOAT]];
 const progs = [];
+// Every byte handed to the graphics card, so that a leak shows up as a number.
+const vram = window.vram = { buf: 0, tex: 0, up: 0 }; const BPP = [4, 8, 4, 4, 1, 4, 2, 16];
 
 // ---- input ----
 const keys = new Uint8Array(256); const pressed = new Uint8Array(256);
@@ -64,9 +69,15 @@ const js = {
   u3f: (n, x, y, z) => gl.uniform3f(loc(n), x, y, z), u4f: (n, x, y, z, w) => gl.uniform4f(loc(n), x, y, z, w),
   um4: (n, p) => gl.uniformMatrix4fv(loc(n), false, new Float32Array(mem.buffer, p, 16)),
   bindTex(n, u, t) { const o = H[t]; gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(o.target, o.t); gl.uniform1i(loc(n), u); },
-  ubo(p, n) { if (!js.ub) js.ub = gl.createBuffer(); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, js.ub); gl.bufferData(gl.UNIFORM_BUFFER, heap().subarray(p, p + n), gl.DYNAMIC_DRAW); },
+  ubo(p, n) { if (!js.ub) { js.ub = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, js.ub); gl.bufferData(gl.UNIFORM_BUFFER, n, gl.DYNAMIC_DRAW); } gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, js.ub); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, heap(), p, n); },
   buffer: () => put(gl.createBuffer()),
-  bufData(b, t, p, n, d) { if (t) gl.bindVertexArray(null); const T = t ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER; gl.bindBuffer(T, H[b]); gl.bufferData(T, heap().subarray(p, p + n), d ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); },
+  bufData(b, t, p, n, d) { if (t) gl.bindVertexArray(null); const T = t ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER, B = H[b]; gl.bindBuffer(T, B); vram.up += n;
+    // A buffer that changes every frame keeps its storage. Asking for new storage each time made the driver hold gigabytes.
+    if (d && B.cap >= n) { gl.bufferSubData(T, 0, heap(), p, n); return; }
+    if (d) { const cap = Math.ceil(n * 1.5 / 4096) * 4096; vram.buf += cap - (B.cap || 0); B.cap = cap; gl.bufferData(T, cap, gl.DYNAMIC_DRAW); gl.bufferSubData(T, 0, heap(), p, n); }
+    else { vram.buf += n;
+      if (t && pv) { const s = new Uint32Array(mem.buffer, p, n / 4), r = new Uint32Array(n / 4); for (let i = 0; i < r.length; i += 3) { r[i] = s[i + 2]; r[i + 1] = s[i]; r[i + 2] = s[i + 1]; } gl.bufferData(T, r, gl.STATIC_DRAW); }
+      else gl.bufferData(T, heap(), gl.STATIC_DRAW, p, n); } },
   vao: () => put(gl.createVertexArray()), bindVao: v => gl.bindVertexArray(H[v]),
   attrib(b, l, s, k, st, off, div) { gl.bindBuffer(gl.ARRAY_BUFFER, H[b]); gl.enableVertexAttribArray(l);
     if (k === 3) gl.vertexAttribIPointer(l, s, gl.UNSIGNED_BYTE, st, off); else gl.vertexAttribPointer(l, s, [gl.FLOAT, gl.BYTE, gl.UNSIGNED_BYTE][k], k > 0, st, off);
@@ -78,11 +89,12 @@ const js = {
     gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, filter ? gl.LINEAR : gl.NEAREST); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : filter ? gl.LINEAR : gl.NEAREST);
     const W = wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(T, gl.TEXTURE_WRAP_S, W); gl.texParameteri(T, gl.TEXTURE_WRAP_T, W);
     if (layers) { gl.texParameteri(T, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(T, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); }
-    return put({ target: T, t, w, h, f }); },
+    const bytes = w * h * (layers || 1) * BPP[f] * (mips ? 4 / 3 : 1); vram.tex += bytes;
+    return put({ target: T, t, w, h, f, bytes }); },
   texUpload(t, w, h, f, p) { const o = H[t]; gl.activeTexture(gl.TEXTURE15); gl.bindTexture(o.target, o.t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     const n = w * h * (f === 7 ? 4 : f === 4 ? 1 : 4); gl.texSubImage2D(o.target, 0, 0, 0, w, h, F[f][1], F[f][2], f === 7 ? new Float32Array(mem.buffer, p, n) : new Uint8Array(mem.buffer, p, n)); },
   genMips(t) { const o = H[t]; gl.activeTexture(gl.TEXTURE15); gl.bindTexture(o.target, o.t); gl.generateMipmap(o.target); },
-  delTex(t) { if (H[t]) gl.deleteTexture(H[t].t); H[t] = null; }, delFbo(t) { if (H[t]) gl.deleteFramebuffer(H[t]); H[t] = null; },
+  delTex(t) { if (H[t]) { gl.deleteTexture(H[t].t); vram.tex -= H[t].bytes; } H[t] = null; }, delFbo(t) { if (H[t]) gl.deleteFramebuffer(H[t]); H[t] = null; },
   fbo(a, b, c, d, depth, layer, mip) { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); const bufs = [];
     [a, b, c, d].forEach((t, i) => { if (t) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, H[t].t, mip); bufs.push(gl.COLOR_ATTACHMENT0 + i); } });
     if (depth) { if (layer !== -1) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, H[depth].t, 0, layer); else gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, H[depth].t, 0); }
@@ -130,7 +142,7 @@ const sleep = () => new Promise(r => setTimeout(r));
   // Loading runs in steps so that the page can paint its progress bar.
   for (let i = 0; ex.load(i); i++) await sleep();
   boot.classList.add('done');
-  let last = performance.now(), hold = false; window.pause = b => { hold = b; };
+  let last = performance.now(), hold = location.search.includes('hold'); window.pause = b => { hold = b; };
   const stats = window.stats = { ms: 0, cpu: 0, n: 0 };
   // Waiting for the graphics card after each frame keeps a long test from piling up work and losing the context.
   const px = new Uint8Array(4), drain = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
