@@ -1,0 +1,7 @@
+.lake/
+.DS_Store
+AGENTS.md
+HANDOFF.md
+.claude/
+*.log
+/tmp/
