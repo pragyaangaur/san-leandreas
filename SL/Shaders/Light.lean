@@ -160,6 +160,8 @@ def lightFS : Sh Unit := do
     -- light from the sky, and light bounced from the ground
     let up ← v <| normalize (n + vec3 0 0.35 0)
     let irr ← v <| (texL tDome (domeUV up) 6.5).xyz * 0.62 + (texL tDome (domeUV (vec3 0 1 0)) 8).xyz * 0.5
+    -- eyes adapt to the blue of the sky, so part of it is taken out
+    irr ≔ mix irr (spl (lum irr)) 0.42
     let bounce ← v <| (sunCol * max sunDir.y 0 * 0.055 * (1.0 - cover * 0.5) + ambCol * 0.2) * vec3 1 0.92 0.82
     let amb ← v <| mix bounce irr (sat (n.y * 0.5 + 0.58))
     let multi ← v <| mix (spl ao) (spl (sqrt ao)) 0.3 * mix (vec3 1 1 1) (alb * 0.5 + 0.7) (1.0 - ao)

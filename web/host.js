@@ -4,6 +4,7 @@ const canvas = document.getElementById('view');
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
 const boot = document.getElementById('boot'), bar = document.getElementById('bar'), msg = document.getElementById('msg');
 const fail = t => { msg.textContent = t; msg.classList.add('bad'); console.error(t); };
+canvas.addEventListener('webglcontextlost', () => { window.pause && window.pause(true); boot.classList.remove('done'); fail('The graphics card dropped the game. Reload the page to go on.'); });
 if (!gl) fail('This browser does not offer WebGL 2, which the game needs.');
 gl.getExtension('EXT_color_buffer_float'); gl.getExtension('OES_texture_float_linear');
 const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -109,7 +110,7 @@ const js = {
     const id = js.texture(1024, 768, 0, 4, 1, 0, 1); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, 768, gl.RED, gl.UNSIGNED_BYTE, a); gl.generateMipmap(gl.TEXTURE_2D);
     if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8); return id; },
   input(p) { const b = heap(); b.set(keys, p); b.set(pressed, p + 256); const f = new Float32Array(mem.buffer, p + 512, 32);
-    const w = Math.max(320, Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2))), h = Math.max(200, Math.round(canvas.clientHeight * Math.min(devicePixelRatio, 2)));
+    const fs = window.forceSize, w = fs ? fs[0] : Math.max(320, Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2))), h = fs ? fs[1] : Math.max(200, Math.round(canvas.clientHeight * Math.min(devicePixelRatio, 2)));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     f[0] = mdx; f[1] = mdy; f[2] = wheel; f[3] = btn; f[4] = clicked; f[5] = w; f[6] = h; f[7] = mx * w / canvas.clientWidth; f[8] = my * h / canvas.clientHeight; f[9] = document.pointerLockElement === canvas ? 1 : 0;
     const pad = navigator.getGamepads && [...navigator.getGamepads()].find(x => x); f[10] = pad ? 1 : 0;
@@ -131,8 +132,14 @@ const sleep = () => new Promise(r => setTimeout(r));
   boot.classList.add('done');
   let last = performance.now(), hold = false; window.pause = b => { hold = b; };
   const stats = window.stats = { ms: 0, cpu: 0, n: 0 };
-  window.stepGame = (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) ex.frame(dt); };
-  window.press = (k, n = 1, dt = 1 / 60) => { const ks = [].concat(k); ks.forEach(c => { keys[c] = 1; pressed[c] = 1; }); for (let i = 0; i < n; i++) ex.frame(dt); ks.forEach(c => keys[c] = 0); };
+  // Waiting for the graphics card after each frame keeps a long test from piling up work and losing the context.
+  const px = new Uint8Array(4), drain = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+  window.stepGame = (dt = 1 / 60, n = 1) => { const t = performance.now(); for (let i = 0; i < n; i++) { ex.frame(dt); drain(); } return (performance.now() - t) / n; };
+  window.press = (k, n = 1, dt = 1 / 60) => { const ks = [].concat(k); ks.forEach(c => { keys[c] = 1; pressed[c] = 1; }); window.stepGame(dt, n); ks.forEach(c => keys[c] = 0); };
+  // Test helper: run each function, then paste the frames into one picture and hand it to the local test server.
+  window.sheet = async (n, fs, w = 900, cols = 2) => { const c = document.createElement('canvas'), h = Math.round(w * canvas.height / canvas.width); c.width = w * Math.min(cols, fs.length); c.height = h * Math.ceil(fs.length / cols); const g = c.getContext('2d');
+    for (let i = 0; i < fs.length; i++) { await fs[i](); ex.frame(1e-4); g.drawImage(canvas, (i % cols) * w, Math.floor(i / cols) * h, w, h); }
+    await fetch('/' + n + '.jpg', { method: 'POST', body: await new Promise(r => c.toBlob(r, 'image/jpeg', .9)) }); return n; };
   window.look = (x, y) => { mdx += x; mdy += y; };
   const tick = t => { requestAnimationFrame(tick); if (hold) return; const dt = Math.min(0.1, (t - last) / 1000); last = t; const a = performance.now(); ex.frame(dt); const b = performance.now(); stats.cpu += (b - a - stats.cpu) * .05; stats.ms += (dt * 1000 - stats.ms) * .05; stats.n++; };
   requestAnimationFrame(tick);

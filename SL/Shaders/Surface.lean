@@ -307,7 +307,7 @@ def ground (s : Surf) (dist : E .f) : Sh Unit := do
   let n2 ← v <| fbm2 (w * 1.3)
   let fine ← v <| noise2 (w * 14.0) * smooth 80 6 dist
   let blade ← v <| noise2 (vec2 (w.x * 40.0) (w.y * 9.0)) * smooth 26 3 dist
-  let grass ← v <| mix (vec3 0.07 0.115 0.03) (vec3 0.16 0.165 0.055) (smooth 0.3 0.7 n1) * (0.62 + 0.5 * n2 + 0.35 * fine + 0.5 * blade)
+  let grass ← v <| mix (vec3 0.045 0.115 0.02) (vec3 0.105 0.165 0.034) (smooth 0.3 0.7 n1) * (0.62 + 0.5 * n2 + 0.35 * fine + 0.5 * blade)
   let dry ← v <| vec3 0.30 0.245 0.14 * (0.7 + 0.6 * n2)
   let rock ← v <| vec3 0.27 0.235 0.2 * (0.45 + 0.6 * noise2 (vec2 (w.x * 0.4 + w.y * 0.3) (vW.y * 1.1)) + 0.5 * n2)
   let sand ← v <| vec3 0.66 0.55 0.385 * (0.84 + 0.14 * n2 + 0.12 * fine)

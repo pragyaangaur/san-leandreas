@@ -97,7 +97,7 @@ def buildCar (c : CarShape) : BaseIO Unit := do
       let g := if j > 0 && (near doorA || near doorC || (near doorB && c.kind != 1)) then 1.0 else 0.0
       let g := if c.kind == 1 && near (c.zd - 0.08) then 1.0 else g
       (paintC, Mat.paint, g)
-    grid nz 10 pos mat (side < 0)
+    grid nz 10 pos mat (side > 0)
     -- dark trim along the sill, handle and mirror
     bx (side * (halfW c 0 * 0.915)) (c.sill - 0.05) 0 0.03 0.07 (c.zf - c.wr - 0.12) black (Mat.plain 150 0)
     bx (side * (halfW c 0 * 0.965)) (c.cowl * 0.86) (doorB + 0.12) 0.022 0.028 0.085 (rgb 200 200 205) (Mat.chrome 60)
@@ -159,7 +159,7 @@ def buildCar (c : CarShape) : BaseIO Unit := do
       let (z, _, _) := station i
       if c.kind == 1 && z < c.zd - 0.1 && z > -h + 0.26 && a < 0.86 then (rgb 44 44 46, Mat.plain 190 0, 0.0)
       else (paintC, Mat.paint, if (z - (c.zd - 0.08)).abs < 0.05 && a < 0.8 && c.kind == 0 then 0.9 else 0.0)
-  grid nu nv shell shellM false
+  grid nu nv shell shellM true
   -- cabin: windscreen, roof and rear window as one loft
   let nc := 30
   let rail := fun (z : Float) =>
@@ -189,7 +189,7 @@ def buildCar (c : CarShape) : BaseIO Unit := do
     else if i ≥ 21 && i < 29 && !e && c.kind != 2 then (0, Mat.glass, 0.0)
     else if i == 0 || (i == 29 && c.kind != 2) then (black, Mat.plain 120 0, 0.0)
     else (paintC, Mat.paint, 0.0)
-  grid nc 12 cab cabM false
+  grid nc 12 cab cabM true
   for side in [1.0, -1.0] do
     let sideP := fun (i j : Nat) =>
       let z := cz i

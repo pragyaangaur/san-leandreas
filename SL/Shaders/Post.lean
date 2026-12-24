@@ -92,8 +92,7 @@ def lumFS : Sh Unit := do
 def film : Fn1 .v3 .v3 := fn1 "film" fun x => do
   let l ← v (lum x)
   let c ← v (mix x (spl l) (smooth 1.2 9.0 l * 0.45))
-  let a ← v (c * (c * 2.35 + 0.06) / (c * (c * 2.22 + 0.62) + 0.17))
-  return sat a
+  return sat (1.0 - exp (c * (-1.65)))
 
 def finalFS : Sh Unit := do
   let grade := uni .v4 "uGrade"
@@ -121,17 +120,18 @@ def finalFS : Sh Unit := do
   c ≔ mix c (texL tBloom uv 0).xyz (0.045 + 0.04 * night + 0.03 * rain)
   let l ← v (exp2 (texL tLum (vec2 0.5 0.5) 0).x)
   -- partial adaptation keeps the night dark
-  let ex ← v <| 0.23 / pow (max l 0.004) 0.68 * mix (1 : E .f) 0.62 night
+  let ex ← v <| 0.30 / pow (max l 0.004) 0.74 * mix (1 : E .f) 0.6 night
   c *≔ ex * grade.y
   let q ← v (uv - 0.5)
   c *≔ 1.0 - dot q q * 0.55
   c ≔ film c
   -- warm highlights and cool shadows
   let ll ← v (lum c)
-  c ≔ c * mix (vec3 0.95 0.99 1.06) (vec3 1.035 1.0 0.955) (smooth 0.05 0.7 ll)
-  c ≔ mix (spl ll) c (1.12 * grade.x)
-  c ≔ c + (c - 0.5) * 0.06
+  c ≔ c * mix (vec3 0.985 1.0 1.02) (vec3 1.03 1.0 0.96) (smooth 0.05 0.7 ll)
+  c ≔ mix (spl ll) c (1.22 * grade.x)
   c ≔ pow (sat c) (0.4545 : E .v3)
+  -- a soft S curve in display space adds contrast without cutting off the shadows
+  c ≔ mix c (c * c * (3.0 - 2.0 * c)) 0.62
   c +≔ (hash21 (fragCoord.xy + frameNo * 3.1) - 0.5) * 0.018
   -- red pulse when hurt
   c ≔ mix c (vec3 0.5 0.02 0.02) (sat (dot q q * 2.6) * grade.z)
