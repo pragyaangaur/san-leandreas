@@ -5,3 +5,4 @@ HANDOFF.md
 .claude/
 *.log
 /tmp/
+web/game.wasm
