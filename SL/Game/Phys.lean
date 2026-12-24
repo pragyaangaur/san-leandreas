@@ -135,6 +135,8 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
   let mut touch := 0
   let mut slip := 0.0
   let mut spinR := c.spinR
+  -- All wheels read the same velocity. If each one saw the push of the wheel before it, the car would pull to one side.
+  let still := b
   for i in [0:4] do
     let r := hub i
     let p := b.p + r
@@ -156,7 +158,7 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
       let fd := (fd - (fd.dot n) * n).norm
       let sd := n.cross fd
       let rc := r + (-sh.wr) * u
-      let v := b.velAt rc
+      let v := still.velAt rc
       let vl := v.dot fd; let vs := v.dot sd
       let a := Float.atan2 vs.abs (vl.abs + 0.6)
       let rear := i ≥ 2
