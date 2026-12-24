@@ -26,6 +26,7 @@ end V3
 @[inline] instance : Sub V3 := ⟨V3.sub⟩
 @[inline] instance : Neg V3 := ⟨V3.neg⟩
 @[inline] instance : HMul Float V3 V3 := ⟨V3.smul⟩
+@[inline] instance : HSMul Float V3 V3 := ⟨V3.smul⟩
 
 def pi : Float := 3.14159265358979
 @[inline] def clampF (x a b : Float) : Float := fmin (fmax x a) b
