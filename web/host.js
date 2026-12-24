@@ -47,7 +47,7 @@ addEventListener('contextmenu', e => e.preventDefault());
 
 // ---- sound: Lean writes stereo samples and the page queues them ----
 let ac = null, nextT = 0;
-// Test pages opened with ?hold never make a sound.
+// Test pages opened with ?hold never make a sound. They can read the samples through window.tapAudio.
 function wake() { if (location.search.includes('hold')) return; if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 }); } if (ac.state === 'suspended') ac.resume(); }
 
 const cached = { depth: -1, cull: -1, blend: -1 };
@@ -129,8 +129,8 @@ const js = {
     const pad = navigator.getGamepads && [...navigator.getGamepads()].find(x => x); f[10] = pad ? 1 : 0;
     if (pad) { for (let i = 0; i < 4; i++) { const a = pad.axes[i] || 0; f[11 + i] = Math.abs(a) < .12 ? 0 : a; } for (let i = 0; i < 16; i++) f[15 + i] = pad.buttons[i] ? pad.buttons[i].value : 0; } else f.fill(0, 11);
     pressed.fill(0); mdx = mdy = wheel = clicked = 0; },
-  audioNeed() { if (!ac || ac.state !== 'running') return 0; const lead = nextT - ac.currentTime; if (lead < 0) nextT = ac.currentTime + 0.02; return lead < 0.09 ? 1470 : 0; },
-  audio(p, n) { const b = ac.createBuffer(2, n, 44100), f = new Float32Array(mem.buffer, p, n * 2); b.getChannelData(0).set(f.subarray(0, n)); b.getChannelData(1).set(f.subarray(n, 2 * n)); const s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(nextT); nextT += n / 44100; },
+  audioNeed() { if (window.tapAudio) return 1470; if (!ac || ac.state !== 'running') return 0; const lead = nextT - ac.currentTime; if (lead < 0) nextT = ac.currentTime + 0.02; return lead < 0.09 ? 1470 : 0; },
+  audio(p, n) { if (window.tapAudio) return tapAudio(new Float32Array(mem.buffer, p, n * 2).slice()); const b = ac.createBuffer(2, n, 44100), f = new Float32Array(mem.buffer, p, n * 2); b.getChannelData(0).set(f.subarray(0, n)); b.getChannelData(1).set(f.subarray(n, 2 * n)); const s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(nextT); nextT += n / 44100; },
   save(i, x) { try { localStorage.setItem('sl.' + i, x); } catch (_) {} }, load(i) { try { const s = localStorage.getItem('sl.' + i); return s === null ? NaN : +s; } catch (_) { return NaN; } },
 };
 js.ln = Math.log;
