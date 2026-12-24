@@ -134,7 +134,7 @@ def finalFS : Sh Unit := do
   c ≔ mix c (c * c * (3.0 - 2.0 * c)) 0.62
   c +≔ (hash21 (fragCoord.xy + frameNo * 3.1) - 0.5) * 0.018
   -- red pulse when hurt
-  c ≔ mix c (vec3 0.5 0.02 0.02) (sat (dot q q * 2.6) * grade.z)
+  c ≔ mix c (vec3 0.5 0.02 0.02) (sat (dot q q * 1.7) * grade.z * 0.8)
   c *≔ 1.0 - grade.w
   o0 ≔ v3w c 1
 

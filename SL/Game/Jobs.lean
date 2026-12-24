@@ -379,7 +379,7 @@ def beacon (st : R.Stage) (eye p : V3) (r : Float) (c : V3) (time : Float) : Bas
     let q := p + ⟨r * a.cos, 0.16, r * a.sin⟩; let q2 := p + ⟨r * b.cos, 0.16, r * b.sin⟩
     R.rib st q q2 ⟨0, 0.12, 0⟩ (2.2 • c) 0.7
   let side := ((p - eye).cross V3.up).norm
-  R.rib st p (p + ⟨0, 26, 0⟩) ((0.35 : Float) • side) (1.5 • c) 0.16
+  R.rib st p (p + ⟨0, 26, 0⟩) ((0.35 : Float) • side) (1.5 • c) (0.16 * sat (((p - eye).len - 5.0) * 0.05))
 
 def draw : G Unit := do
   let s ← get

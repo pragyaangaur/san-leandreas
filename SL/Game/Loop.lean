@@ -10,7 +10,7 @@ def setup : G Unit := do
   Player.initCells
   Menu.load
   modify fun s => { s with
-    me := { Person.hero with p := ⟨58.6, Map.G + 0.15, 156⟩, yaw := -0.35 }, cyaw := -0.35, cpitch := -0.08, fade := 1.0,
+    me := { Person.hero with p := ⟨58.2, Map.G + 0.15, 158.5⟩, yaw := -0.35 }, cyaw := -0.35, cpitch := -0.08, fade := 1.0,
     v := { (default : R.View) with eye := ⟨60, 5, 140⟩, back := ⟨0, 0, -1⟩, right := ⟨-1, 0, 0⟩, up := ⟨0, 1, 0⟩, fov := 1.02, hour := 16.6, cover := 0.42, grade := (1, 1, 0, 1), scale := 1 } }
   let _ ← Crowd.spawnCar 7 ⟨55.1, Map.G, 163⟩ 0 0
   let _ ← Crowd.spawnCar 1 ⟨55.1, Map.G, 178⟩ 0 0

@@ -27,6 +27,20 @@ def put (x z yaw pitch hour : Float) : BaseIO Unit := do
   let y ← Map.floorY x z 400
   rootPut { g with me := { g.me with p := ⟨x, y, z⟩, v := V3.zero }, cyaw := yaw, cpitch := pitch, hour }
 
+/-- for tests: put the player or the car that they drive somewhere, start a job, set the police record -/
+def move (x z yaw : Float) : BaseIO Unit := do
+  let g ← rootTake 0
+  let y ← Map.floorY x z 400
+  let p : V3 := ⟨x, y, z⟩
+  let cars := g.cars.map fun c => if c.id == g.inCar && g.inCar != 0 then { c with b := { c.b with p := p + ⟨0, if c.shape == 8 then 1.5 else 0.55, 0⟩, v := V3.zero, w := V3.zero, q := Quat.yaw yaw } } else c
+  rootPut { g with cars, me := { g.me with p, v := V3.zero }, cyaw := yaw }
+def job (k : UInt32) : BaseIO Unit := do
+  let ((), g) ← (Jobs.begin' k.toNat).run (← rootTake 0)
+  rootPut g
+def heat (h hp : Float) : BaseIO Unit := do
+  let g ← rootTake 0
+  rootPut { g with heat := h, seen := 20, me := { g.me with hp } }
+
 /-- for tests: one number of the state -/
 def peek (k : UInt32) : BaseIO Float := do
   let g ← rootTake 0
@@ -37,7 +51,12 @@ def peek (k : UInt32) : BaseIO Float := do
     | 10 => car.elim 0 (·.hp) | 11 => g.cash.toFloat | 12 => g.puffs.size.toFloat | 13 => (g.cars.filter (·.role == 1)).size.toFloat
     | 14 => (g.cars.filter fun c => c.role == 1 && c.b.v.len > 1.0).size.toFloat | 15 => g.over | 16 => g.cyaw | 17 => car.elim 0 fun c => c.b.up.y
     | 18 => (g.cars.filter (·.role == 3)).size.toFloat | 19 => (g.peds.filter fun p => p.act == .down).size.toFloat | 20 => g.job.toFloat | 21 => g.step.toFloat
-    | 22 => g.hour | 23 => car.elim 0 fun c => yawOf c.b.fwd | _ => 0
+    | 22 => g.hour | 23 => car.elim 0 fun c => yawOf c.b.fwd | 24 => (g.cars.filter fun c => !(c.b.p.len < 1e5 && c.b.v.len < 1e4 && c.b.w.len < 1e4 && c.b.q.x.abs ≤ 1.1)).size.toFloat
+    | 25 => (g.peds.filter fun p => !(p.p.len < 1e5 && p.v.len < 1e4 && p.yaw.abs < 1e4)).size.toFloat
+    | 26 => (g.junk.filter fun p => !(p.b.p.len < 1e5 && p.b.v.len < 1e4)).size.toFloat
+    | 27 => (g.target.getD V3.zero).x | 28 => (g.target.getD V3.zero).z | 29 => g.sub.toFloat | 30 => g.place.toFloat | 31 => g.scale | 32 => g.route.size.toFloat | 33 => (g.route[1]?.getD V3.zero).x | 34 => (g.route[1]?.getD V3.zero).z
+    | 35 => g.jobT | 36 => g.lastJump
+    | _ => 0
   rootPut g
   return r
 end Export

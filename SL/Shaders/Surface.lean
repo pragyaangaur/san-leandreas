@@ -483,7 +483,7 @@ def surfFS (k : Kind) : Sh Unit := do
     let skin ← v <| unpack vICol.x
     let c ← v <| sel (reg <. 0.5) skin (sel (reg <. 1.5) (unpack vICol.y) (sel (reg <. 2.5) (unpack vICol.z) (sel (reg <. 3.5) (unpack vICol.w) (vec3 0.05 0.045 0.045))))
     s.alb ≔ c * c * (0.86 + 0.28 * noise3 (vLoc * vec3 7 3 7))
-    s.rough ≔ sel (reg <. 0.5) (0.52 : E .f) (sel (reg <. 2.5) 0.92 0.45)
+    s.rough ≔ sel (reg <. 0.5) (0.52 : E .f) (sel (reg <. 2.5) 0.92 (sel (reg <. 3.5) 0.72 0.45))
     s.trans ≔ sel (reg <. 0.5) (0.22 : E .f) 0
     -- folds in cloth
     iff (reg >. 0.5 &&. (reg <. 2.5)) do
