@@ -212,7 +212,7 @@ def corner (s : World) : BaseIO Unit := do
     -- a bar shows how long the player must stay out of sight
     if s.heat ≥ 1.0 then
       let w := 110.0 * u
-      let full := 6.0 + 5.0 * s.heat.floor
+      let full := 7.0 + 5.0 * s.heat.floor
       label c (if s.spot then "SEEN" else "SEARCHING") (x - w - 10.0 * u) (99.0 * u) (13.0 * u) 1 (if s.spot then coral else white) 0.95 2
       box c (x - w) (112.0 * u) w (4.0 * u) (2.0 * u) ink 0.6
       box c (x - w) (112.0 * u) (w * sat (s.seen / full)) (4.0 * u) (2.0 * u) (if s.spot then coral else sky) 1

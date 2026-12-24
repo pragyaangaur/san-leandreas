@@ -23,7 +23,7 @@ def crime (k cap : Float) (loud : Bool := false) : G Unit := modify fun s =>
   let raised : World :=
     let to := if h < 1.0 then (if h + k ≥ 0.5 then 1.0 else h + k) else h + 0.8 * k / (1.0 + 0.35 * h)
     let to := fmax h (fmin to (fmin cap 5.0))
-    { s with heat := to, seen := fmax s.seen (6.0 + 5.0 * to), lastSeen := if h < 1.0 || officer then me else s.lastSeen, known := if h < 1.0 || officer then s.inCar else s.known, copT := if h < 1.0 && to ≥ 1.0 then 4.0 else s.copT }
+    { s with heat := to, seen := fmax s.seen (7.0 + 5.0 * to), lastSeen := if h < 1.0 || officer then me else s.lastSeen, known := if h < 1.0 || officer then s.inCar else s.known, copT := if h < 1.0 && to ≥ 1.0 then 4.0 else s.copT }
   let near := fun (r : Float) => s.peds.any (fun p => p.role == 0 && p.act != .down && p.p.dist me < r) || s.cars.any (fun c => c.role == 1 && c.b.p.dist me < r)
   if officer || loud then raised
   else if h ≥ 1.0 then (if near 45.0 then raised else s)

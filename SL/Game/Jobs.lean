@@ -92,7 +92,7 @@ def enter : G Unit := do
     let id ← spawnAt shape p yaw 0
     modify fun s => { s with jobCar := id }
   | .heat n w t =>
-    modify fun s => { s with heat := if s.noHeat then 0.0 else fmax s.heat n, seen := 6.0 + 5.0 * n, lastSeen := s.me.p, copT := 3.0 }
+    modify fun s => { s with heat := if s.noHeat then 0.0 else fmax s.heat n, seen := 7.0 + 5.0 * n, lastSeen := s.me.p, copT := 3.0 }
     line w t
   | .race ps n _ t =>
     modify fun s => { s with jobT := t, count := 3.6 }

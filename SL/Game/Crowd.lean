@@ -139,12 +139,12 @@ def copAI (i : Nat) (c : Car) (dt : Float) : G Car := do
   if c.stuck > 1.6 then c := { c with back := 1.2, stuck := 0.0 }
   if direct then
     -- from level four the second officer shoots out of the window
-    if s.heat ≥ 4.0 && s.inCar != 0 && c.crew > 0 && dist < 34.0 && (← rand) < dt * 2.4 then
+    if s.heat ≥ 4.0 && s.inCar != 0 && c.crew > 0 && dist < 34.0 && (← rand) < dt * 1.3 then
       let o := c.b.p + (0.75 : Float) • c.b.up + (1.2 : Float) • c.b.fwd
       let d := (s.me.p + ⟨0, 0.6, 0⟩ - o).norm + (0.05 : Float) • (⟨← randR (-1) 1, ← randR (-0.5) 0.5, ← randR (-1) 1⟩ : V3)
       sound 0 (0.5 * sat (1.2 - dist / 60.0))
       puff { p := o + 0.4 • d, v := c.b.v, life := 0.05, r0 := 0.35, r1 := 0.2, c := ⟨9, 6, 2.4⟩, kind := 1 }
-      bullet o d.norm 7.0 70 c.id false o
+      bullet o d.norm 5.0 70 c.id false o
     let stop := s.inCar == 0 && dist < 13.0
     let chase := if ram then 10.0 + dist * 0.7 + mv else if dist < 11.0 then fmax 0.0 (mv - 1.0) else 5.0 + dist * 0.5 + mv
     let speed := if stop then 0.0 else if s.inCar != 0 && mv < 3.0 && dist < 12.0 then 0.0 else fmin chase (26.0 + 4.5 * s.heat)
@@ -483,16 +483,21 @@ def police (dt : Float) : G Unit := do
         World.say "The witness dropped the phone." 3
       else if w.t > 6.0 || n ≥ 1.0 then
         let to := fmin s.tipCap (if s.tipK ≥ 1.1 then 2.0 else 1.0)
-        modify fun s => { s with tipId := 0, heat := fmax s.heat to, seen := fmax s.seen (6.0 + 5.0 * to), lastSeen := s.tipAt, copT := if n ≥ 1.0 then s.copT else 3.0,
+        modify fun s => { s with tipId := 0, heat := fmax s.heat to, seen := fmax s.seen (7.0 + 5.0 * to), lastSeen := s.tipAt, copT := if n ≥ 1.0 then s.copT else 3.0,
                                  peds := s.peds.map fun q => if q.id == w.id then { q with act := .flee, t := 0.0, robbed := true } else q }
         if n < 1.0 then World.say "The police know about it. They are on their way." 4
     | none => modify fun s => { s with tipId := 0 }
   if n ≥ 1.0 then
-    if see then modify fun s => { s with seen := 6.0 + 5.0 * n, lastSeen := me }
+    if see then modify fun s => { s with seen := 7.0 + 5.0 * n, lastSeen := me }
     else
-      -- hiding far from the last sighting or in another car works twice as fast
-      let far := me.distF s.lastSeen > 110.0 || hidden
-      modify fun s => { s with seen := s.seen - (if far then 2.0 * dt else dt) }
+      -- The search only counts once patrol cars are in the area, so nobody gets away before the police arrive. Another car works twice as fast.
+      let here := s.cars.any fun c => c.role == 3 && !c.dead && c.b.p.distF me < 190.0
+      let rate := (if here then 1.0 else 0.3) * (if hidden then 2.0 else if me.distF s.lastSeen > 140.0 then 1.35 else 1.0)
+      modify fun s => { s with seen := s.seen - rate * dt }
+      -- from level two people on the street tell the officers roughly where the player went, unless the player has changed the car
+      if n ≥ 2.0 && !hidden && (← rand) < dt * (0.05 + 0.03 * n) then
+        let a ← randR (-32) 32; let b ← randR (-32) 32
+        modify fun s => { s with lastSeen := me + (0.8 : Float) • s.me.v + ⟨a, 0, b⟩ }
       if (← get).seen ≤ 0.0 then
         modify fun s => { s with heat := 0.0, seen := 0.0 }
         World.say "The police lost you."
