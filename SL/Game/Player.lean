@@ -519,4 +519,20 @@ def effects (dt : Float) : G Unit := do
           j := { j with rest := 0, b := { j.b with v := (k * 1.05) • c.b.v + (1.2 : Float) • n + ⟨0, fmin 2.5 (c.b.v.len * 0.1), 0⟩, w := j.b.w + (0.1 : Float) • (V3.up.cross c.b.v), p := j.b.p + (0.05 : Float) • n } }
     if h > 3.0 then sound 2 (0.25 * sat (1.0 - j.b.p.dist s.me.p / 30.0))
     modify fun s => { s with junk := s.junk.set! i j }
+  -- loose things against each other
+  let n := (← get).junk.size
+  for i in [0:n] do
+    for k in [i + 1:n] do
+      let s ← get
+      let a := s.junk[i]!; let b := s.junk[k]!
+      if a.rest ≤ 1.2 || b.rest ≤ 1.2 then
+        let d := a.b.p - b.b.p
+        if d.x.abs < 4.0 && d.z.abs < 4.0 && d.y.abs < 4.0 then
+          -- something that moves away takes the rest from its neighbours
+          let near := d.x.abs < 1.6 && d.z.abs < 1.6 && d.y.abs < 1.6
+          let a := if near && b.b.v.len > 1.5 && a.rest > 0.0 then { a with rest := 0.0 } else a
+          let b := if near && a.b.v.len > 1.5 && b.rest > 0.0 then { b with rest := 0.0 } else b
+          match Phys.junkPair a b with
+          | some (a, b) => set { s with junk := (s.junk.set! i a).set! k b }
+          | none => set { s with junk := (s.junk.set! i a).set! k b }
 end Player

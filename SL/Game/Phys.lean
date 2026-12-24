@@ -284,4 +284,36 @@ def junkStep (j : Junk) (dt grav : Float) : BaseIO (Junk × Float) := do
   if still && j.rest > 0.4 then b := { b with v := V3.zero, w := V3.zero }
   return ({ j with b, rest := if still then j.rest + dt else 0.0 }, h)
 
+/-- half sizes of a loose thing along the world axes; tumbling things count as cubes -/
+def extent (b : Body) : V3 :=
+  let u := b.up.y.abs
+  if u > 0.86 then
+    let f := b.fwd
+    let a := f.x.abs; let c := f.z.abs
+    -- a square box that is turned a little keeps its width, so that stacks stay together
+    ⟨b.h.x * fmax a c + b.h.z * fmin a c * 0.25, b.h.y, b.h.z * fmax a c + b.h.x * fmin a c * 0.25⟩
+  else let r := (b.h.x + b.h.y + b.h.z) / 3.0; ⟨r, r, r⟩
+
+/-- Two loose things: push them apart along the axis with the smallest overlap. The answer is none when they do not touch. -/
+def junkPair (a b : Junk) : Option (Junk × Junk) :=
+  let ea := extent a.b; let eb := extent b.b
+  let d := b.b.p - a.b.p
+  let ox := ea.x + eb.x - d.x.abs; let oy := ea.y + eb.y - d.y.abs; let oz := ea.z + eb.z - d.z.abs
+  if ox ≤ 0.0 || oy ≤ 0.0 || oz ≤ 0.0 then none else
+  let up := oy < fmin ox oz + 0.12
+  let n : V3 := if up then ⟨0, signF d.y, 0⟩ else if ox < oz then ⟨signF d.x, 0, 0⟩ else ⟨0, 0, signF d.z⟩
+  let pen := if up then oy else fmin ox oz
+  let rel := b.b.v - a.b.v
+  let vn := rel.dot n
+  let k := a.b.m / (a.b.m + b.b.m)
+  -- a thing that lies still carries the one on top of it
+  let k := if up && a.rest > 0.4 && d.y > 0.0 then 1.0 else if up && b.rest > 0.4 && d.y < 0.0 then 0.0 else k
+  let j := if vn < 0.0 then -1.15 * vn else 0.0
+  let slide := if up then (0.12 : Float) • rel.flat else V3.zero
+  let fix := fmax (pen - 0.01) 0.0 * 0.6
+  let wake := fun (r : Float) => if vn < -0.9 || (!up && rel.len > 0.6) then 0.0 else r
+  let calm := if up then 0.9 else 1.0
+  some ({ a with rest := wake a.rest, b := { a.b with p := a.b.p - (fix * (1.0 - k)) • n, v := a.b.v - (j * (1.0 - k)) • n + (1.0 - k) • slide, w := calm • a.b.w } },
+        { b with rest := wake b.rest, b := { b.b with p := b.b.p + (fix * k) • n, v := b.b.v + (j * k) • n - k • slide, w := calm • b.b.w } })
+
 end Phys
