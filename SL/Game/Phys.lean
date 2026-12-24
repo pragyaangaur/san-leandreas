@@ -93,7 +93,17 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
   -- steering is quick at low speed and narrow at high speed
   let lim := 0.62 / (1.0 + vf.abs * 0.052)
   let bent := (1.0 - health) * 0.05 * (if c.id % 2 == 0 then 1.0 else -1.0) * sat (vf.abs * 0.1)
-  let st := approach c.steer (c.d.steer * lim + bent) (dt * (if c.d.steer.abs < 0.05 then 3.4 else 2.3))
+  -- The player steers through a spring, because a key is either up or down. The largest angle follows the grip that the tyres have at this speed.
+  let side := Float.atan2 (b.v.dot l) (fmax vf.abs 0.1)
+  let (st, stV) := if c.role != 2 then (approach c.steer (c.d.steer * lim + bent) (dt * (if c.d.steer.abs < 0.05 then 3.4 else 2.3)), 0.0) else
+    let most := fmin 0.56 (0.055 + 25.0 / fmax (vf * vf) 1.0)
+    -- in a slide the front wheels turn a little towards the way the car really goes
+    let drift := if vf > 5.0 then clampF (side - clampF side (-0.05) 0.05) (-0.5) 0.5 else 0.0
+    let goal := clampF (c.d.steer * most * (if c.d.hand then 1.35 else 1.0) + drift * (if c.d.hand then 0.35 else 0.75) + bent) (-0.6) 0.6
+    let k := if goal.abs < c.steer.abs || goal * c.steer < 0.0 then 13.0 else 9.5
+    let a := k * k * (goal - c.steer) - 2.0 * k * c.steerV
+    let v := c.steerV + a * dt
+    (c.steer + v * dt, v)
   let droop := 0.11
   let kS := m * 9.81 / 4.0 / droop
   let kD := 0.95 * (kS * m / 4.0).sqrt
@@ -228,7 +238,7 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
   let turbo := sat (c.turbo + dt * (if burn then -0.30 else earn))
   let rpm := if drive.abs > 1.0 && slip > 0.4 then fmin 1.0 (rpm + 0.3 * slip) else rpm
   spinR := spinR + dt * (if c.d.hand then 0.0 else if slip > 0.4 && drive > 0.0 && braking == 0.0 then fmax (vf / sh.wr) 40.0 else vf / sh.wr)
-  return ({ c with b, steer := st, c0 := comp[0]!, c1 := comp[1]!, c2 := comp[2]!, c3 := comp[3]!, slip := if touch > 1 then slip else 0.0, gear := g, shift, turbo, burn,
+  return ({ c with b, steer := st, steerV := stV, c0 := comp[0]!, c1 := comp[1]!, c2 := comp[2]!, c3 := comp[3]!, slip := if touch > 1 then slip else 0.0, gear := g, shift, turbo, burn,
                    rpm := damp c.rpm rpm 9.0 dt, spin := c.spin + dt * vf / sh.wr, spinR, ground := touch ≥ 2, air := if touch == 0 then c.air + dt else 0.0 }, hard)
 
 /-- Helicopter: gas lifts, the brake axis lowers, and tilt moves it. `d.gas` is climb, `d.steer` is turn, and `aim` holds the wanted tilt (x sideways, z forward). -/

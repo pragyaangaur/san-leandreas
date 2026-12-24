@@ -48,6 +48,10 @@ structure Car where
   burn : Bool := false
   /-- burst tyres, one bit for each wheel -/
   flats : UInt32 := 0
+  /-- speed of the steering wheel, for smooth keys -/
+  steerV : Float := 0
+  /-- time for which a scared driver ignores the rules -/
+  panic : Float := 0
   ground : Bool := true
   air : Float := 0
   /-- 0 nobody, 1 traffic, 2 player, 3 police, 4 racer, 5 fleeing target, 6 parked, 7 followed by the player -/
@@ -72,7 +76,7 @@ structure Car where
   old : V3 := V3.zero
   deriving Inhabited
 
-inductive Act | walk | idle | flee | down | shoot | chase | sit | ride | cower | punch
+inductive Act | walk | idle | flee | down | shoot | chase | sit | ride | cower | punch | hands | phone
   deriving BEq, Inhabited
 
 structure Ped where
@@ -111,6 +115,11 @@ structure Ped where
   walkT : Float := 0
   /-- 1 while this person speaks in a scene -/
   talk : Float := 0
+  /-- time under the gun of the player, and whether the pockets are empty -/
+  held : Float := 0
+  robbed : Bool := false
+  /-- progress of a reload from 0 to 1 -/
+  load : Float := 0
   deriving Inhabited
 
 /-- Loose objects: broken street furniture, crates and things from the sandbox menu -/
@@ -147,6 +156,16 @@ structure Rocket where
   v : V3
   t : Float := 0
   mine : Bool := true
+  /-- a grenade has a fuse and bounces, a rocket has none -/
+  fuse : Float := 0
+  deriving Inhabited
+
+/-- Something on the ground that the player picks up. Kind 0 is money, and any other number is a weapon with ammunition. -/
+structure Drop where
+  p : V3
+  kind : Nat := 0
+  n : Nat := 0
+  t : Float := 0
   deriving Inhabited
 
 structure Tracer where
@@ -255,7 +274,17 @@ structure World where
   zoom : Float := 1
   -- combat
   gun : Nat := 0
-  ammo : Array Nat := #[0, 60, 180, 24, 5, 0]
+  /-- all bullets for each weapon, and the part of them in the magazine -/
+  ammo : Array Nat := #[0, 60, 180, 24, 5, 0, 120, 15]
+  mag : Array Nat := #[0, 12, 30, 6, 1, 0, 32, 5]
+  nades : Nat := 3
+  /-- time left until the magazine is changed -/
+  reload : Float := 0
+  /-- how long the list of weapons stays on the screen -/
+  gunShow : Float := 0
+  /-- what the player aims at: 0 nothing, 1 an enemy, 2 a citizen -/
+  aimAt : Nat := 0
+  drops : Array Drop := #[]
   cool : Float := 0
   flash : Float := 0
   armour : Float := 0
@@ -263,6 +292,8 @@ structure World where
   held : Nat := 0
   recoil : Float := 0
   hitmark : Float := 0
+  /-- 0 a hit, 1 a hit on the head, 2 a kill -/
+  hitKind : Nat := 0
   -- police
   heat : Float := 0
   seen : Float := 0
@@ -275,6 +306,19 @@ structure World where
   spikes : Array (V3 × V3 × Float) := #[]
   spikeT : Float := 0
   grab : Float := 0
+  -- a witness on the phone: who, how bad, the highest level, and where it happened
+  tipId : Nat := 0
+  tipK : Float := 0
+  tipCap : Float := 0
+  tipAt : V3 := V3.zero
+  /-- the vehicle that the police look for, 0 for a person on foot -/
+  known : Nat := 0
+  -- hold-up of a shop: number of the shop plus one, time, and when each shop has money again
+  rob : Nat := 0
+  robT : Float := 0
+  robGone : Array Float := Array.replicate 6 0.0
+  /-- heading of the car in the last frame, for the camera -/
+  carYaw : Float := 0
   chop : Option (V3 × V3 × Float) := none
   -- money, jobs, collection
   cash : Nat := 250
