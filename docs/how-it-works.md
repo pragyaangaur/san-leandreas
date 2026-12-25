@@ -45,7 +45,9 @@ A key is either up or down, so the wheels of the player's car follow a damped sp
 
 ## Sound
 
-Lean writes blocks of 1470 stereo samples. Engines, tyres, wind, rain, sirens and guns are synthesised from oscillators and noise. A radio station is a chord list, a bass pattern and a drum grid that the synthesiser plays.
+Lean writes blocks of 1470 stereo samples. Engines, tyres, wind, rain, sirens and guns are synthesised from oscillators and noise. A radio station is a chord list, a bass pattern and a drum grid that the synthesiser plays. The saw and pulse waves have rounded corners, because a sharp corner folds into tones that sound harsh. Each sound event has its own voice, so a new shot never cuts off the last one, and an echo and a limiter work on the sum.
+
+The world is solid through boxes. Round towers and tanks are several boxes turned around one centre, and the box of a tower is made from the same outline as its walls. A person on foot steps over anything lower than 42 centimetres, stands on roofs and cars, and climbs an edge at chest height when they jump at it.
 
 ## Testing
 

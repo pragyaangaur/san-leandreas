@@ -2,6 +2,8 @@
 
 An open-world driving and crime sandbox that runs in the browser, with its game, physics, city, shaders and WebAssembly compiler all written in Lean 4.
 
+**[Play it in the browser](https://pragyaangaur.dev/san-leandreas/)** with a keyboard and a mouse. The download is about 2 MB, and the city takes a few seconds to build.
+
 ![The title screen, with the camera flying over the city towards the hills](docs/title.jpg)
 
 Lean is a proof assistant, and it is also a normal programming language that compiles to C. This project takes the second half of that sentence seriously. It reads the intermediate code that Lean produces and turns it into WebAssembly directly, so no C compiler and no Emscripten are involved. The city, the cars, the people, the textures, the music and the sound effects are all computed by Lean code when the page loads or while you play, and there is not a single model, image or audio file in the repository.
@@ -16,7 +18,7 @@ The map is a city of 13 by 9 blocks between a beach and a range of hills, about 
 - **Walk, climb, swim and fight.** There are six guns with magazines, grenades, a lever and your fists. The Longshot has a telescopic sight, and small guns also work from a car window. Beaten enemies leave money and ammunition on the ground.
 - **Commit crimes.** People raise their hands when you aim at them and hand over their money, although some run. Six street kiosks have a till, and the clerk presses an alarm while you fill the bag. A crime that no officer sees reaches the police only when a witness phones them, and you have a few seconds to stop the call.
 - **Get chased.** The answer of the police grows with the crime. One car follows you at level 1, spike strips appear at level 3, a helicopter and full roadblocks come at level 4, and up to eight cars hunt you at level 5. Blue fans on the radar show where officers look while they search. They look for the car they last saw you in, so a different car helps you to get away.
-- **Play a story of 14 jobs in three acts.** Theo comes home to a city where bridges stand because a machine called the Kernel checked their proofs, and Mr. Choice sells forged ones. The jobs open one after another. A panel always says what to do next, gold arrows on the road show the way, and a failed job starts again from its last checkpoint.
+- **Play a story of 14 jobs in three acts.** Theo comes home to a city where bridges stand because a machine called the Kernel checked their proofs, and Mr. Choice sells forged ones. The jobs open one after another. A panel always says what to do next, gold arrows on the road show the way, and a failed job starts again from its last checkpoint. A job that you do not like can be skipped in the sandbox menu.
 - **Break things.** Lamps, signals, hydrants and bins come loose when you hit them. The sandbox menu spawns vehicles, ramps, walls of crates and pyramids of barrels, and it changes the weather, the hour, gravity and the speed of time.
 - **Collect** 30 gems, visit paint and weapon shops, and listen to three radio stations that are composed as they play.
 
@@ -79,7 +81,8 @@ This is a small project beside a commercial open-world game, and it does not mat
 - Steering, weapons, crimes and police levels were measured by scripts. The feel of the steering and the strength of the police still need a person who plays for a long time.
 - The game was measured on one machine, an Apple silicon laptop, in one Chromium browser. It ran at 120 frames per second in a 1280 by 800 window, with the automatic picture size at 75 percent. It keeps the graphics chip busy, so a laptop gets warm. A smaller picture size in the sandbox menu helps. Weaker graphics hardware, Firefox and Safari are untested.
 - Gamepad support is written and has never been tried with a real gamepad. Touch screens are not supported.
-- The sound was checked by measuring its samples for clipping and errors, and nobody has tuned it by ear.
+- The sound was tuned by measuring its samples for clicks, harsh high tones and loudness. Nobody has tuned it by ear.
+- A script compared the solid shapes with the drawn walls at street level, and they agree to within half a metre. Awnings and the equipment on roofs are drawn without a solid shape. People other than the player do not climb.
 - Nothing about the game is proved. Lean is used here as a programming language, and the compiler and its runtime have tests and no correctness proof.
 - Natural numbers are limited to 31 bits in the compiled code. Arithmetic beyond that stops the program.
 - The browser draws the letters of the interface from the fonts on your computer, so the text looks a little different on each system.
