@@ -86,3 +86,7 @@ This is a small project beside a commercial open-world game, and it does not mat
 - Nothing about the game is proved. Lean is used here as a programming language, and the compiler and its runtime have tests and no correctness proof.
 - Natural numbers are limited to 31 bits in the compiled code. Arithmetic beyond that stops the program.
 - The browser draws the letters of the interface from the fonts on your computer, so the text looks a little different on each system.
+
+## Licence
+
+The code is available under the [Apache License 2.0](LICENSE). You can use, change and share it, as long as you keep the licence and the copyright notice.
