@@ -56,7 +56,15 @@ scripts/build.sh
 python3 -m http.server 8423 -d web
 ```
 
-Then open `http://localhost:8423`. The project does not depend on Mathlib or on any other Lean package.
+Then open `http://localhost:8423`. The project does not depend on Mathlib or on any other Lean package. A build from a fresh clone takes about a minute on an Apple silicon laptop.
+
+To check the compiler alone, build the small program in `Test.lean` and run it under Node. It prints its results and the growth of the heap over 2,000 runs, which should be 0.
+
+```bash
+lake build Test wasmc
+lake env .lake/build/bin/wasmc Test .lake/test.wasm
+node scripts/test.mjs .lake/test.wasm
+```
 
 ## How it works
 
