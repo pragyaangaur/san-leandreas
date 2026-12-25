@@ -85,8 +85,8 @@ More detail is in [docs/how-it-works.md](docs/how-it-works.md).
 
 This is a small project beside a commercial open-world game, and it does not match one. The people come from eight body shapes with drawn faces that do not move when they speak, and there is no voice acting. The list below says what is known to be missing or untested.
 
-- All 14 jobs were completed by test scripts, which mostly move the player from target to target. The jump and the job where you follow a car were also driven by a simple steering script. Nobody has yet played the whole story by hand, so its difficulty is not balanced.
-- Steering, weapons, crimes and police levels were measured by scripts. The feel of the steering and the strength of the police still need a person who plays for a long time.
+- All 14 jobs were completed by test scripts, which mostly move the player from target to target. The jump and the job where you follow a car were also driven by a simple steering script. The author has also finished the whole story by hand. The difficulty has been tried by one player only.
+- Steering, weapons, crimes and police levels were measured by scripts. The feel of the steering and the strength of the police have not been tested with a group of players.
 - The game was measured on one machine, an Apple silicon laptop, in one Chromium browser. It ran at 120 frames per second in a 1280 by 800 window, with the automatic picture size at 75 percent. It keeps the graphics chip busy, so a laptop gets warm. A smaller picture size in the sandbox menu helps. Weaker graphics hardware, Firefox and Safari are untested.
 - Gamepad support is written and has never been tried with a real gamepad. Touch screens are not supported.
 - The sound was tuned by measuring its samples for clicks, harsh high tones and loudness. Nobody has tuned it by ear.
