@@ -477,6 +477,20 @@ def onFoot (i : Input) (dt : Float) : G Unit := do
       modify fun s => { s with junk := s.junk.modify j fun j => { j with rest := 0, b := { j.b with v := dampV j.b.v ((2.4 : Float) • n + ⟨0, j.b.v.y, 0⟩) 8.0 dt } } }
   let spd := v.flat.len
   let v := if p.act == .down && p.t < dt * 0.5 then p.v else v
+  -- in the air and against an edge at chest height: pull up while the direction key is held
+  let mut lift := false
+  if !onG && !swim && l > 0.1 && p.act != .down && vy < 2.6 && vy > -7.0 then
+    let a := q + (0.62 : Float) • want.norm
+    let mut h ← Map.stepY a.x a.z q.y 1.3
+    for c in s.cars do
+      if c.b.up.y > 0.8 && c.shape != 8 && c.b.v.len < 4.0 && (c.b.p - a).flat.len < 3.6 then
+        let (t, on) := carTop c a
+        if on && t > h && t < q.y + 1.3 then h := t
+    if h > q.y + step then
+      -- the place on top has to be free
+      let o ← Map.pushOut a.x a.z 0.2 (h + step) (h + 1.65)
+      lift := o.y < 0.5
+  let v := if lift then ⟨v.x, 2.8, v.z⟩ else v
   let aimA := approach p.aim (if (aim || s.cool > 0.0 && s.gun != 0 && s.gun != 5) && s.gun != 0 && !down then 1.0 else 0.0) (dt * 6.0)
   let yaw := if aim || p.punch > 0.0 then dampA p.yaw s.cyaw 16.0 dt else if spd > 0.4 && !down then dampA p.yaw (yawOf v) 11.0 dt else p.yaw
   let ph := p.ph + dt * (if spd > 0.2 then 2.6 + 1.75 * spd else 0.0)
