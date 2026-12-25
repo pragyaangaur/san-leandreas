@@ -89,7 +89,6 @@ def frame (dt0 : Float) : G Unit := do
   adapt dt0
   let i ← Input.read (st.mats + 1024) (s.menu != 1)
   let dt := clampF dt0 0.0001 0.05
-  modify fun s => { s with snd := 0, sndV := 0 }
   let frozen ← Menu.keys i
   let mut hint := ""
   if !(← get).started then tour dt; Crowd.populate; modify fun s => { s with tick := s.tick + 1 }
@@ -100,6 +99,7 @@ def frame (dt0 : Float) : G Unit := do
   if (← get).started then Jobs.draw
   Hud.draw hint i.w i.h
   Audio.run
+  modify fun s => if s.snd == 0 then s else { s with snd := 0, sndV := s.sndV.map fun _ => 0.0 }
   -- the picture never needs more than about four million pixels
   let s ← get
   let k := s.scale * fmin 1.0 (4.6e6 / (i.w * i.h)).sqrt

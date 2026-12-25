@@ -317,6 +317,10 @@ structure World where
   rob : Nat := 0
   robT : Float := 0
   robGone : Array Float := Array.replicate 6 0.0
+  /-- jumping: time without ground, how long a press still counts, and whether the feet left by a jump -/
+  offG : Float := 0
+  jumpT : Float := 0
+  jumped : Bool := false
   /-- heading of the car in the last frame, for the camera -/
   carYaw : Float := 0
   chop : Option (V3 × V3 × Float) := none
@@ -359,7 +363,8 @@ structure World where
   started : Bool := false
   /-- sound events of this frame: bits 0 shot, 1 blast, 2 crash, 3 pick up, 4 jingle, 5 door, 6 step, 7 hit, 8 horn, 9 fail, 10 thunder, 11 click -/
   snd : UInt32 := 0
-  sndV : Float := 0
+  /-- volume of each sound of this frame -/
+  sndV : Array Float := Array.replicate 12 0.0
   siren : Float := 0
   audio : UInt32 := 0
   /-- choices in the sandbox menu: vehicle, object, place, weather -/
@@ -401,7 +406,7 @@ def rand : G Float := modifyGet fun s => (rnd s.seed 77, { s with seed := s.seed
 def randR (a b : Float) : G Float := return a + (b - a) * (← rand)
 def randN (n : Nat) : G Nat := return ((← rand) * n.toFloat).toUInt32.toNat
 def freshId : G Nat := modifyGet fun s => (s.nextId, { s with nextId := s.nextId + 1 })
-def sound (k : UInt32) (vol : Float) : G Unit := modify fun s => { s with snd := s.snd ||| ((1 : UInt32) <<< k), sndV := fmax s.sndV vol }
+def sound (k : UInt32) (vol : Float) : G Unit := modify fun s => { s with snd := s.snd ||| ((1 : UInt32) <<< k), sndV := s.sndV.modify k.toNat fun v => fmax v vol }
 def puff (p : Puff) : G Unit := modify fun s => if s.puffs.size < 1400 then { s with puffs := s.puffs.push p } else s
 def say (t : String) (secs : Float := 5) : G Unit := modify fun s => { s with note := t, noteT := secs }
 def carIdx (s : World) (id : Nat) : Option Nat := if id == 0 then none else s.cars.findIdx? (·.id == id)
