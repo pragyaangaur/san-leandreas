@@ -194,7 +194,9 @@ partial def deckGo (n : UInt32) (x z yref best : Float) : BaseIO Float := do
   let l2 := dx * dx + dz * dz
   let t := ((x - ax) * dx + (z - az) * dz) / l2
   let mut best := best
-  if t ≥ -0.02 && t ≤ 1.02 then
+  -- the ends overlap a little, so that bends have no gap, and never far enough to stand on air
+  let over := fmin 0.02 (0.35 / l2.sqrt)
+  if t ≥ -over && t ≤ 1.0 + over then
     let s := ((x - ax) * dz - (z - az) * dx) / l2.sqrt
     if s.abs < (← loadF32 (p + 24)) then
       let ay ← loadF32 (p + 4)
@@ -245,6 +247,13 @@ partial def roofGo (n : UInt32) (x z yref best : Float) : BaseIO Float := do
   roofGo (← load32 n) x z yref best
 def floorY (x z yref : Float) : BaseIO Float := do
   roofGo (← load32 ((← boxHead) + cellIdx x z * 4)) x z yref (← groundY x z yref)
+
+/-- The floor for somebody on foot at height y who can step up by `up`. Higher edges stay walls, so nobody jumps onto them by magic. -/
+def stepY (x z y up : Float) : BaseIO Float := do
+  let base ← if inCity x z then pure (if roadDist x z < hw then G else G + 0.15) else terrain x z
+  let head ← load32 ((← deckHead) + cellIdx x z * 4)
+  let g ← if head == 0 then pure base else deckGo head x z (y + up - 1.1) base
+  roofGo (← load32 ((← boxHead) + cellIdx x z * 4)) x z (y + up - 0.6) g
 
 /-- distance along a ray to the first box, limited by `best` -/
 partial def rayCell (n : UInt32) (o d : V3) (best : Float) : BaseIO Float := do

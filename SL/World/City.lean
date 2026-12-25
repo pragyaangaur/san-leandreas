@@ -48,6 +48,24 @@ def chunkOf (x z : Float) : Nat :=
 def geo (x z : Float) (a : BaseIO Unit) : P Unit := modify fun s => { s with geo := s.geo.modify (chunkOf x z) (·.push a) }
 def spot (k : Nat) (x y z yaw scale : Float) : P Unit := modify fun s => { s with spots := s.spots.push ⟨k.toUInt32, ⟨x, y, z⟩, yaw, scale⟩ }
 def solid (cx cz hx hz y0 y1 yaw : Float) : P Unit := addBox cx cz hx hz y0 y1 yaw
+/-- A solid round shape. Boxes turned around the same centre follow the circle to a few centimetres. -/
+def disc (cx cz r y0 y1 : Float) : P Unit := do
+  let n : Nat := if r > 12.0 then 14 else if r > 5.0 then 10 else if r > 1.5 then 6 else 3
+  let a := pi / (2.0 * n.toFloat)
+  -- half of the error lies outside and half inside
+  let q := r * (1.0 + (1.0 - a.cos) * 0.5)
+  for k in [0:n] do solid cx cz (q * a.cos) (q * a.sin) y0 y1 (2.0 * a * k.toFloat)
+
+/-- A solid rectangle with cut corners. -/
+def cut (cx cz hx hz c y0 y1 : Float) : P Unit := do
+  solid cx cz hx (hz - c) y0 y1 0
+  solid cx cz (hx - c) hz y0 y1 0
+  let w := c * 0.70711
+  for sx in [1.0, -1.0] do for sz in [1.0, -1.0] do
+    -- each corner gets a box that lies on the cut edge
+    let ex := cx + sx * (hx - c * 0.5 - w * 0.5 * 0.70711); let ez := cz + sz * (hz - c * 0.5 - w * 0.5 * 0.70711)
+    if sx * sz > 0.0 then solid ex ez w (w * 0.5) y0 y1 (pi * 0.25) else solid ex ez (w * 0.5) w y0 y1 (pi * 0.25)
+
 def mark (x0 z0 x1 z1 : Float) (c : UInt32) : P Unit := modify fun s => { s with marks := s.marks.push (⟨x0, 0, z0⟩, ⟨x1, 0, z1⟩, c) }
 
 def B0 : Float := G + 0.15
@@ -169,8 +187,22 @@ def tower (adv : UInt32) (cx cz hx hz h : Float) (sd : UInt32) : P Unit := do
   let r := if shape == 2 then fmin hx hz else 0.0
   let (bx', bz') := if shape == 2 then (r * 0.9, r * 0.9) else (hx, hz)
   let tiers := if h > 110.0 then 3 else if h > 60.0 then 2 else 1
-  solid cx cz bx' bz' (G - 1.0) (B0 + h * (if tiers == 1 then 1.0 else 0.55)) 0
-  if tiers > 1 then solid cx cz (bx' * 0.8) (bz' * 0.8) (B0 + h * 0.55) (B0 + h) 0
+  -- the solid shape follows the drawn outline: a lobby that stands back, then the tiers
+  let body := fun (k y0 y1 : Float) =>
+    if shape == 0 then solid cx cz (hx * k) (hz * k) y0 y1 0
+    else if shape == 2 then disc cx cz (r * k) y0 y1
+    else cut cx cz (hx * k) (hz * k) (fmin hx hz * k * (if shape == 1 then 0.36 else 0.14)) y0 y1
+  body 0.93 (G - 1.0) (B0 + 6.6)
+  for i in [0:outline.size] do
+    if shape != 2 || i % 3 == 0 then
+      let p := (0.97 : Float) * (outline[i]! - ⟨cx, 0, cz⟩) + ⟨cx, 0, cz⟩
+      solid p.x p.z 0.46 0.46 (G - 1.0) (B0 + 6.6) 0
+  let tops : Array Float := if tiers == 1 then #[1.0] else if tiers == 2 then #[0.62, 1.0] else #[0.5, 0.8, 1.0]
+  for t in [0:tiers] do body (1.0 - 0.14 * t.toFloat) (if t == 0 then B0 + 6.4 else B0 + h * tops[t - 1]! - 0.5) (B0 + h * tops[t]!)
+  let kTop := 1.0 - 0.14 * (tiers - 1).toFloat
+  if rndI sd 4 4 == 1 then body (kTop * 0.62) (B0 + h - 0.5) (B0 + h + 7.0)
+  if rndI sd 4 4 == 2 then disc cx cz 7.5 (B0 + h - 0.5) (B0 + h + 0.5)
+  if rndI sd 4 4 == 3 then solid cx cz (bx' * kTop * 0.55) (bz' * kTop * 0.55) (B0 + h - 0.5) (B0 + h + 5.0) 0
   mark (cx - bx') (cz - bz') (cx + bx') (cz + bz') (rgb 178 182 192)
   geo cx cz do
     -- lobby with columns
@@ -221,7 +253,11 @@ def house (cx cz f : Float) (sd : UInt32) : P Unit := do
   let h := if two then 6.0 else 3.2
   let col := pickC sd 4 sidings
   let rc := pickC sd 5 #[rgb 150 84 64, rgb 96 92 92, rgb 122 98 80, rgb 84 96 106]
-  solid cx cz w d (G - 1.0) (B0 + h + 1.8) 0
+  solid cx cz w d (G - 1.0) (B0 + h) 0
+  -- the roof can be walked on, and the porch is a step with two posts
+  for s in [1.0, -1.0] do addDeck ⟨cx, B0 + h + 2.3, cz⟩ ⟨cx, B0 + h - 0.2, cz + s * (d + 0.55)⟩ (w + 0.55)
+  solid (cx - 1.0) (cz + f * (d + 1.1)) 2.0 1.1 (G - 1.0) (B0 + 0.25) 0
+  for s in [-2.8, 0.8] do solid (cx + s) (cz + f * (d + 2.0)) 0.09 0.09 G (B0 + 2.65) 0
   mark (cx - w) (cz - d) (cx + w) (cz + d) (rgb 214 190 160)
   spot (if rnd sd 6 < 0.6 then Props.oak else Props.palm) (cx + w + 1.6) B0 (cz + f * (d + 3.0)) (rnd sd 7 * 6.0) (rndR sd 8 0.75 1.05)
   for i in [0:4] do spot Props.bush (cx - w * 0.8 + i.toFloat * 1.3) B0 (cz + f * (d + 0.7)) (rnd sd (i.toUInt32 + 20) * 6.0) (rndR sd (i.toUInt32 + 30) 0.8 1.2)
@@ -352,6 +388,7 @@ def block (adv : UInt32) (i j : Nat) : P Unit := do
       geo x cz do
         let fx := x + (x1 - x0) / n * 0.5
         bx fx B0 cz 0.04 1.5 14.0 (rgb 176 140 104) Mat.wood
+      solid (x + (x1 - x0) / n * 0.5) cz 0.05 14.0 G (B0 + 1.5) 0
     solid cx cz ((x1 - x0) * 0.5 - 8.0) 0.08 G (B0 + 1.5) 0
     geo cx cz do bx cx B0 cz ((x1 - x0) * 0.5 - 8.0) 1.5 0.05 (rgb 176 140 104) Mat.wood
   | .docks => do
@@ -362,7 +399,7 @@ def block (adv : UInt32) (i j : Nat) : P Unit := do
       for k in [0:2] do for m in [0:2] do
         let x := lerpF a0 a1 (0.28 + 0.44 * k.toFloat); let z := lerpF b0 b1 (0.28 + 0.44 * m.toFloat)
         let r := rndR sd (k * 2 + m).toUInt32 10.0 15.0; let h := rndR sd (k * 2 + m + 9).toUInt32 9.0 15.0
-        solid x z (r * 0.86) (r * 0.86) G (B0 + h) 0
+        disc x z r G (B0 + h)
         mark (x - r * 0.8) (z - r * 0.8) (x + r * 0.8) (z + r * 0.8) (rgb 214 212 204)
         geo x z do
           cyl x B0 z r r h 40 (rgb 224 220 210) (Mat.plain 110 60) false
@@ -416,7 +453,8 @@ def parkArea : P Unit := do
       cyl cx B0 cz 0.8 0.5 1.5 18 (rgb 206 198 184) Mat.conc true
       cyl cx (B0 + 1.5) cz 1.7 1.9 0.25 24 (rgb 206 198 184) Mat.conc true
       cyl cx (B0 + 1.7) cz 0.4 0.25 0.9 14 (rgb 206 198 184) Mat.conc true
-    solid cx cz 3.6 3.6 G (B0 + 1.6) 0
+    disc cx cz 5.0 G (B0 + 0.55)
+    disc cx cz 0.8 G (B0 + 1.75)
     for k in [0:26] do
       let q := k.toUInt32
       let x := lerpF (x0 + 6.0) (x1 - 6.0) (rnd sd (q + 1)); let z := lerpF (z0 + 6.0) (z1 - 6.0) (rnd sd (q + 50))
@@ -518,7 +556,7 @@ def ribbon (c : Array V3) (w : Float) (kind : UInt32) (walls' : Bool) : P Unit :
       if high && i % 3 == 0 then
         cyl mid.x (gy - 1.0) mid.z 1.0 1.0 (mid.y - gy - 0.6) 16 (rgb 176 172 162) Mat.conc false
         box mid.x (mid.y - 2.2) mid.z (w * 0.8) 1.0 0.9 yaw (rgb 176 172 162) Mat.conc (rgb 176 172 162) Mat.conc 3
-    if high && i % 3 == 0 then solid mid.x mid.z 0.9 0.9 (gy - 1.0) (mid.y - 1.4) 0
+    if high && i % 3 == 0 then disc mid.x mid.z 1.0 (gy - 1.0) (mid.y - 1.4)
     if i % 6 == 3 && kind == 2 then
       let q := mid + (w + 0.0) * (dir i).cross V3.up
       spot Props.lamp q.x (mid.y - 0.5) q.z (yaw - pi / 2.0 + pi) 1.0
@@ -541,7 +579,10 @@ def beach (adv : UInt32) : P Unit := do
   for i in [0:6] do
     let x := -600.0 + i.toFloat * 240.0; let z := 722.0
     let y ← terrain x z
-    solid x z 1.7 1.7 y (y + 4.6) 0
+    -- the hut stands on posts, and there is room under it
+    for (a, b) in [(-1.3, -1.3), (1.3, -1.3), (-1.3, 1.3), (1.3, 1.3)] do solid (x + a) (z + b) 0.09 0.09 (y - 0.5) (y + 1.8) 0
+    solid x z 2.1 2.1 (y + 1.8) (y + 1.94) 0
+    solid x (z - 0.4) 1.4 1.2 (y + 1.9) (y + 4.0) 0
     geo x z do
       let c := pickC i.toUInt32 4 #[rgb 240 120 90, rgb 90 190 200, rgb 250 210 100]
       for (a, b) in [(-1.3, -1.3), (1.3, -1.3), (-1.3, 1.3), (1.3, 1.3)] do beam ⟨x + a, y - 0.5, z + b⟩ ⟨x + a, y + 1.8, z + b⟩ 0.09 6 (rgb 236 232 222) (Mat.plain 160 0)
@@ -555,7 +596,11 @@ def beach (adv : UInt32) : P Unit := do
   addDeck ⟨px - 24.0, G + 1.4, 880⟩ ⟨px + 24.0, G + 1.4, 880⟩ 25.0
   mark (px - 9.0) 650 (px + 9.0) 905 (rgb 186 150 112)
   mark (px - 24.0) 855 (px + 24.0) 905 (rgb 186 150 112)
-  for s in [1.0, -1.0] do solid (px + s * 9.1) 752 0.15 103 (G - 2.0) (G + 2.5) 0
+  -- the railing starts where it is drawn, and the space between the piles under the deck is open
+  for s in [1.0, -1.0] do
+    solid (px + s * 8.95) 765.5 0.06 89.5 (G + 1.35) (G + 2.45) 0
+    solid (px + s * 8.6) 676 0.3 0.3 (G + 1.0) (G + 8.4) 0
+    for i in [0:24] do solid (px + s * 7.8) (680.0 + i.toFloat * 7.6) 0.3 0.3 (-12.0) (G + 0.8) 0
   geo px 760 do
     let y := G + 1.4; let w := rgb 178 140 104
     quadUV ⟨px - 9, G + 0.06, 640⟩ ⟨px - 9, y, 675⟩ ⟨px + 9, y, 675⟩ ⟨px + 9, G + 0.06, 640⟩ 0 0 35 18 w Mat.wood
@@ -588,8 +633,9 @@ def beach (adv : UInt32) : P Unit := do
       let a := i.toFloat * 0.628
       beam ⟨px + 12.0 + 2.4 * a.cos, y + 26.9, 884.0 + 2.4 * a.sin⟩ ⟨px + 12.0 + 2.4 * a.cos, y + 29.7, 884.0 + 2.4 * a.sin⟩ 0.07 6 (rgb 60 64 70) (Mat.plain 110 100)
     cyl (px + 12.0) (y + 29.7) 884 3.0 0.2 2.2 32 (rgb 206 92 58) (Mat.plain 120 30) false
-  solid (px + 12.0) 884 3.9 3.9 G (G + 30.0) 0
-  solid (px - 14.0) 884 6 5 G (G + 7.0) 0
+  for i in [0:4] do disc (px + 12.0) 884 (4.6 - 0.51 * i.toFloat) (if i == 0 then G + 1.0 else G + 1.4 + 6.6 * i.toFloat) (G + 8.0 + 6.6 * i.toFloat)
+  solid (px - 14.0) 884 6 5 (G + 1.0) (G + 5.6) 0
+  solid (px - 14.0) 884 6.4 5.4 (G + 5.6) (G + 7.1) 0
   -- arcade hall on the pier
   geo (px - 14.0) 884 do
     let y := G + 1.4
@@ -608,7 +654,7 @@ def harbour : P Unit := do
   for i in [0:4] do
     let z := -260.0 + i.toFloat * 230.0
     let x := 884.0
-    for (a, b) in [(-9.0, -8.0), (9.0, -8.0), (-9.0, 8.0), (9.0, 8.0)] do solid (x + a) (z + b) 0.9 0.9 G (G + 26.0) 0
+    for (a, b) in [(-9.0, -8.0), (9.0, -8.0), (-9.0, 8.0), (9.0, 8.0)] do solid (x + a) (z + b) 0.7 0.7 G (G + 27.0) 0
     mark (x - 9.0) (z - 8.0) (x + 9.0) (z + 8.0) (rgb 206 120 80)
     geo x z do
       let c := if i % 2 == 0 then rgb 222 96 50 else rgb 60 120 160
@@ -627,8 +673,16 @@ def harbour : P Unit := do
       box (x + 22.0) (G + 9.4) z 1.22 2.55 6.1 0 (rgb 200 160 60) (Mat.corr 4) (rgb 200 160 60) (Mat.corr 4) 3
   -- the ship "Halting Problem"
   let sx := 925.0; let sz := 120.0
-  solid sx sz 13 88 (-6) 9 0
-  solid sx (sz + 70.0) 11 9 9 28 0
+  solid sx (sz + 12.0) 13 72 (-6) 8.6 0
+  -- the bow and the stern get narrower, so they are cut into slices
+  for (za, wa, zb, wb, n) in [(-60.0, 13.0, -84.0, 7.0, 16), (-84.0, 7.0, -98.0, 0.0, 18), (84.0, 13.0, 90.0, 9.0, 6)] do
+    let k : Nat := n
+    for i in [0:k] do
+      let t := (i.toFloat + 0.5) / k.toFloat
+      solid sx (sz + lerpF za zb t) (lerpF wa wb t) ((zb - za).abs * 0.5 / k.toFloat) (-6) 8.6 0
+  solid sx (sz + 70.0) 11 8 8 28 0
+  for k in [0:7] do for r in [0:8] do
+    solid (sx - 9.5 + r.toFloat * 2.7) (sz - 62.0 + k.toFloat * 17.0) 1.22 6.1 8 (8.55 + 2.6 * (1.0 + (rndI (k * 11 + r).toUInt32 3 4).toFloat)) 0
   mark (sx - 13.0) (sz - 88.0) (sx + 13.0) (sz + 88.0) (rgb 150 80 70)
   geo sx sz do
     let hull : Array V3 := #[⟨sx - 13, 0, sz - 60⟩, ⟨sx - 13, 0, sz + 84⟩, ⟨sx - 9, 0, sz + 90⟩, ⟨sx + 9, 0, sz + 90⟩, ⟨sx + 13, 0, sz + 84⟩, ⟨sx + 13, 0, sz - 60⟩, ⟨sx + 7, 0, sz - 84⟩, ⟨sx, 0, sz - 98⟩, ⟨sx - 7, 0, sz - 84⟩]
@@ -648,7 +702,8 @@ def harbour : P Unit := do
 /-- Radio telescope on the hilltop, a mast, and forests -/
 def hills : P Unit := do
   let x := 110.0; let z := -1105.0; let y := 146.0
-  solid x z 7.6 7.6 (y - 2.0) (y + 12.0) 0
+  disc x z 8.8 (y - 2.0) (y + 7.0)
+  disc x z 4.8 (y + 6.5) (y + 12.0)
   mark (x - 14.0) (z - 14.0) (x + 14.0) (z + 14.0) (rgb 230 226 214)
   addDeck ⟨90, 137, -1040⟩ ⟨98, 146, -1078⟩ 5.0
   geo x z do
@@ -733,7 +788,8 @@ def extras : P Unit := do
   for h : k in [0:kiosks.size] do kiosk kiosks[k] k
   for (x, z) in turbines do
     let y ← terrain x z
-    solid x z 1.6 1.6 (y - 2.0) (y + turbineH) 0
+    disc x z 1.95 (y - 2.0) (y + 12.0)
+    disc x z 1.6 (y + 12.0) (y + turbineH)
     geo x z do
       cyl x (y - 2.0) z 2.0 1.05 (turbineH + 2.0) 24 (rgb 240 242 242) (Mat.plain 110 0) false
       box x (y + turbineH - 1.0) (z + 1.0) 1.3 2.4 3.6 0 (rgb 240 242 242) (Mat.plain 110 0) (rgb 240 242 242) (Mat.plain 110 0) 3
