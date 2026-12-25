@@ -50,6 +50,20 @@ namespace Player
 /-- objects of the city that break when a car hits them -/
 def breaks (k : UInt32) : Bool := k == 3 || k == 4 || k == 5 || k == 6 || k == 7 || k == 8 || k == 13 || k == 16
 def isTree (k : UInt32) : Bool := k ≤ 2
+/-- radius of the post or trunk that stops somebody on foot, and its height -/
+def post (k : UInt32) : Float × Float := match k with
+  | 0 => (0.26, 9) | 1 => (0.20, 9) | 2 => (0.22, 9) | 3 => (0.13, 9) | 4 => (0.11, 9) | 5 => (0.17, 0.75) | 6 => (0.24, 0.5) | 7 => (0.31, 1.0) | _ => (0, 0)
+
+/-- Height of the body of a car at the point p, and whether p is above the body. The line runs over the nose, the bonnet, the windscreen, the roof and the tail. -/
+def carTop (c : Car) (p : V3) : Float × Bool :=
+  let sh := Cars.shapes[min c.shape 7]!
+  let l := c.b.q.conj.rot (p - c.b.p)
+  let e := sh.len * 0.5; let w := sh.wid * 0.5
+  let z := clampF l.z (-e) e
+  let mix := fun (z0 h0 z1 h1 : Float) => h0 + (h1 - h0) * sat ((z - z0) / (z1 - z0))
+  let h := if z > sh.za then mix e sh.nose sh.za sh.cowl else if z > sh.zb then mix sh.za sh.cowl sh.zb sh.roof
+    else if z > sh.zc then sh.roof else if z > sh.zd then mix sh.zc sh.roof sh.zd sh.deck else mix sh.zd sh.deck (-e) sh.tail
+  (c.b.p.y + (h - Phys.comY) * c.b.up.y + z * c.b.fwd.y + clampF l.x (-w) w * c.b.left.y, l.x.abs < w + 0.06 && l.z.abs < e + 0.06)
 
 def initCells : G Unit := do
   let s ← get
@@ -383,30 +397,64 @@ def onFoot (i : Input) (dt : Float) : G Unit := do
   let aim := s.aiming > 0.5
   let sp := if l < 0.1 then 0.0 else if p.swim then (if run then 3.6 else 2.2) else if aim then 2.0 else if run then 7.2 else 3.4
   let want := if l < 0.1 || down then V3.zero else (sp * fmin 1.0 l / l) • mv
-  let gy ← Map.floorY p.p.x p.p.z (p.p.y + 0.35)
-  let onG := p.p.y ≤ gy + 0.05 && p.v.y ≤ 0.1
-  let u := dampV p.v want (if down then (if onG then 3.0 else 0.0) else if onG || p.swim then 10.0 else 2.0) dt
-  let mut vy := if onG then 0.0 else p.v.y - 9.81 * s.grav * 1.25 * dt
-  let jump ← i.hit 32
-  if jump && onG && !down then
-    vy := 5.0
-    sound 6 0.5
+  let step : Float := 0.42
+  let mut gy ← Map.stepY p.p.x p.p.z p.p.y step
+  -- cars and crates can be stood on
+  let mut ride := V3.zero
+  for c in s.cars do
+    if (c.b.p - p.p).flat.len < 3.6 && c.b.up.y > 0.8 && c.shape != 8 then
+      let (h, on) := carTop c p.p
+      if on && h > gy && h < p.p.y + step then gy := h; ride := c.b.v
+  for j in s.junk do
+    let e := p.p - j.b.p
+    if e.x.abs < 2.5 && e.z.abs < 2.5 && j.b.up.y > 0.9 then
+      let l := j.b.q.conj.rot e
+      let h := j.b.p.y + j.b.h.y
+      if l.x.abs < j.b.h.x + 0.08 && l.z.abs < j.b.h.z + 0.08 && h > gy && h < p.p.y + step then gy := h; ride := j.b.v
+  let onG := p.p.y ≤ gy + 0.05 && p.v.y ≤ ride.y + 0.1
+  -- a jump still counts just after an edge, and just before the ground
+  let air := if onG then 0.0 else s.offG + dt
+  let u := dampV p.v want (if down then (if onG then 3.0 else 0.0) else if onG || p.swim then 10.0 else 4.0) dt
+  -- the way down is a little faster than the way up, because an even arc feels like floating
+  let mut vy := if onG then 0.0 else p.v.y - 9.81 * s.grav * (if p.v.y > 0.0 then 1.3 else 1.75) * dt
+  let want' := if ← i.hit 32 then 0.13 else s.jumpT - dt
+  let leap := want' > 0.0 && air < 0.11 && !down && !s.jumped
+  if leap then
+    vy := 5.35
+    sound 6 0.35
+  modify fun s => { s with offG := air, jumpT := if leap then 0.0 else want', jumped := if leap then true else if onG then false else s.jumped }
   let swim := gy < -0.75 && p.p.y < -0.55
   if swim then vy := damp p.v.y ((-0.85 - p.p.y) * 4.0) 6.0 dt
-  if onG && p.v.y < -11.0 then
-    hurtMe ((-p.v.y - 11.0) * 6.0) V3.zero
-    p := { p with act := .down, t := 0, fall := 0.2, hp := (← get).me.hp }
+  -- a fall of five metres hurts, and one of seven knocks the player over; the speed goes to zero so that it counts once
+  if onG && p.v.y < -13.0 then
+    hurtMe ((-p.v.y - 13.0) * 7.0) V3.zero
+    let hard := p.v.y < -15.5
+    p := { p with act := if hard then .down else p.act, t := if hard then 0 else p.t, fall := if hard then 0.2 else p.fall, v := p.v.flat, hp := (← get).me.hp }
   let v : V3 := ⟨u.x, vy, u.z⟩
-  let mut q := p.p + dt • v
-  if q.y < gy && !swim then q := ⟨q.x, gy, q.z⟩ else if onG && vy ≤ 0.0 && q.y < gy + 0.35 then q := ⟨q.x, gy, q.z⟩
-  let o ← Map.pushOut q.x q.z 0.32 (q.y + 0.4) (q.y + 1.65)
+  let mut q := p.p + dt • (v + (if onG && !leap then ride.flat else V3.zero))
+  if q.y < gy && !swim then q := ⟨q.x, gy, q.z⟩ else if onG && !leap && vy ≤ 0.0 && q.y < gy + 0.42 then q := ⟨q.x, gy, q.z⟩
+  let o ← Map.pushOut q.x q.z 0.28 (q.y + step) (q.y + 1.65)
   if o.y > 0.5 then q := ⟨o.x, q.y, o.z⟩
+  -- trunks and posts
+  for k in s.cells.getD (Map.cellIdx q.x q.z).toNat #[] do
+    let t := s.l.plan.spots[k.toNat]!
+    let (r, h) := post t.kind
+    if r > 0.0 && s.gone.getD k.toNat 1.0 ≤ 0.0 && q.y + step < t.pos.y + h && q.y + 1.7 > t.pos.y then
+      let r := r * (if isTree t.kind then t.scale else 1.0) + 0.24
+      let e := (q - t.pos).flat
+      -- a bench is long, so the closest point on its seat counts
+      let along : V3 := ⟨t.yaw.cos, 0, -t.yaw.sin⟩
+      let e := if t.kind == 6 then e - (clampF (e.dot along) (-0.62) 0.62) • along else e
+      let d := e.len
+      if d < r && d > 1e-4 then q := q + (((r - d) / d) : Float) • e
   -- cars are solid for the player as well
   for c in s.cars do
     let e := q + ⟨0, 0.6, 0⟩ - c.b.p
     if e.x.abs < 5.0 && e.z.abs < 5.0 then
       let l := c.b.q.conj.rot e
-      if l.x.abs < c.b.h.x + 0.3 && l.z.abs < c.b.h.z + 0.3 && l.y.abs < 1.1 then
+      -- on top of the car there is nothing to push against
+      let over := c.b.up.y > 0.8 && c.shape != 8 && q.y + step ≥ (carTop c q).1
+      if l.x.abs < c.b.h.x + 0.26 && l.z.abs < c.b.h.z + 0.26 && l.y > -1.9 && l.y < 1.9 && !over then
         let cv := c.b.v.len
         if cv > 4.5 && !down then
           hurtMe ((cv - 3.0) * 3.4) V3.zero
@@ -415,7 +463,7 @@ def onFoot (i : Input) (dt : Float) : G Unit := do
           q := q + ⟨0, 0.15, 0⟩
           p := { p with v := 0.8 • c.b.v + ⟨0, 3.0, 0⟩ }
         else
-          let px := c.b.h.x + 0.3 - l.x.abs; let pz := c.b.h.z + 0.3 - l.z.abs
+          let px := c.b.h.x + 0.26 - l.x.abs; let pz := c.b.h.z + 0.26 - l.z.abs
           let n := if px < pz then c.b.q.rot ⟨signF l.x, 0, 0⟩ else c.b.q.rot ⟨0, 0, signF l.z⟩
           q := q + (fmin px pz) • n.flat
   -- loose things give way
@@ -423,7 +471,7 @@ def onFoot (i : Input) (dt : Float) : G Unit := do
     let b := s.junk[j]!.b
     let e := (b.p - q).flat
     let r := 0.3 + fmax b.h.x b.h.z * 0.9
-    if (b.p.y - q.y - 0.7).abs < 0.9 && e.len < r && b.h.y < 1.0 then
+    if (b.p.y - q.y - 0.7).abs < 0.9 && q.y + step < b.p.y + b.h.y && e.len < r && b.h.y < 1.0 then
       let n := e.norm
       if b.m > 30.0 then q := q - ((r - e.len) * 0.6) • n
       modify fun s => { s with junk := s.junk.modify j fun j => { j with rest := 0, b := { j.b with v := dampV j.b.v ((2.4 : Float) • n + ⟨0, j.b.v.y, 0⟩) 8.0 dt } } }

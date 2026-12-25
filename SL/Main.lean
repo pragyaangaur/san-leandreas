@@ -59,6 +59,16 @@ def heat (h hp : Float) : BaseIO Unit := do
   let g ← rootTake 0
   rootPut { g with heat := h, seen := 20, lastSeen := g.me.p, known := g.inCar, me := { g.me with hp } }
 
+/-- for tests: play one sound, or choose a radio station with k from 100 -/
+def play (k : UInt32) (v : Float) : BaseIO Unit := do
+  let g ← rootTake 0
+  let ((), g) ← (if k ≥ 100 then modify fun s => { s with radio := (k - 100).toNat } else World.sound k v : G Unit).run g
+  rootPut g
+
+/-- for tests: is somebody on foot at this place stopped, and how high is the floor -/
+def hit (x z y : Float) : BaseIO Float := return (← Map.pushOut x z 0.02 (y + 0.42) (y + 1.65)).y
+def floor (x z y : Float) : BaseIO Float := Map.stepY x z y 0.42
+
 /-- for tests: a roadblock at a place on a road that runs along z -/
 def block (x z : Float) : BaseIO Unit := do
   let ((), g) ← (Crowd.block ⟨x, 0, z⟩ ⟨0, 0, 1⟩).run (← rootTake 0)
