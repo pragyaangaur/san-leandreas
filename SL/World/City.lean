@@ -566,8 +566,11 @@ def ribbon (c : Array V3) (w : Float) (kind : UInt32) (walls' : Bool) : P Unit :
 def beach (adv : UInt32) : P Unit := do
   geo (-300) 645 do
     floorAt (-771) 631 841 650 (G + 0.05) (rgb 176 142 108) Mat.wood
+  -- the railing has gaps to walk through and leaves the way to the pier open
+  let rail := fun (i : Nat) => i != 43 && i != 44
+  for i in [0:80] do if rail i then solid (-759.0 + i.toFloat * 20.0) 649.6 6.0 0.05 G (G + 1.05) 0
   geo 300 645 do
-    for i in [0:80] do
+    for i in [0:80] do if rail i then
       let x := -765.0 + i.toFloat * 20.0
       bx x (G + 0.05) 649.6 0.05 1.0 0.05 (rgb 236 234 228) (Mat.plain 130 0)
       beam ⟨x, G + 1.0, 649.6⟩ ⟨x + 12.0, G + 1.0, 649.6⟩ 0.04 6 (rgb 236 234 228) (Mat.plain 130 0)
