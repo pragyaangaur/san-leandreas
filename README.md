@@ -2,7 +2,7 @@
 
 An open-world driving and crime sandbox that runs in the browser, with its game, physics, city, shaders and WebAssembly compiler all written in Lean 4.
 
-**[Play it in the browser](https://pragyaangaur.dev/san-leandreas/)** with a keyboard and a mouse. The download is about 2 MB, and the city takes a few seconds to build.
+**[Play it in the browser](https://pragyaangaur.dev/san-leandreas/)** with a keyboard and a mouse. The download is under 2 MB, and the city takes a few seconds to build.
 
 ![The title screen, with the camera flying over the city towards the hills](docs/title.jpg)
 
