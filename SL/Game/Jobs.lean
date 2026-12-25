@@ -173,6 +173,19 @@ def next : G Unit := do
     modify fun s => { s with cash := s.cash + pay, cashShow := 5, done := (s.done.toUInt32 ||| bit).toNat, saveT := 0,
                              banner := if last then { big := "THE END", small := "Every certificate in San Leandreas is checked again. The city is yours.", t := 9 } else { big := "Q.E.D.", small := s!"{j.name} proved, +${pay}", t := 5 } }
 
+/-- the job that the menu can skip: the one that runs, or else the next one of the story -/
+def toSkip (s : World) : Option Nat := if s.job != 0 then some (s.job - 1) else nextJob s
+
+/-- count a job as done without playing it and without pay -/
+def skip : G Unit := do
+  let s ← get
+  let some k := toSkip s | return
+  let some j := list[k]? | return
+  sound 4 0.6
+  if s.job != 0 then clean
+  modify fun s => { s with done := (s.done.toUInt32 ||| ((1 : UInt32) <<< k.toUInt32)).toNat, saveT := 0, lines := #[], retryT := 0, heat := 0, seen := 0,
+                           banner := { big := "SKIPPED", small := s!"{j.name} counts as done, without pay", t := 4, good := true } }
+
 /-- where the current step wants the player to be -/
 def goal (s : World) : Option (V3 × Float) :=
   let car := fun (p : V3) => ((s.carIdx s.jobCar).map fun i => s.cars[i]!.b.p).getD p

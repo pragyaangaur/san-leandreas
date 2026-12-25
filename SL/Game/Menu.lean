@@ -45,7 +45,8 @@ def act (k : Nat) (d : Float) : G Unit := do
   | 12 => if d == 0 then Jobs.clearThings
   | 13 => if d == 0 then modify fun s => { s with auto := !s.auto } else modify fun s => { s with auto := false, scale := clampF (s.scale + (if d > 0 then 0.1 else -0.1)) 0.3 1.0 }
   | 14 => if d != 0 then modify fun s => { s with volume := clampF (s.volume + (if d > 0 then 0.1 else -0.1)) 0.0 1.0, saveT := 0 }
-  | _ => if d == 0 && s.job != 0 then Jobs.fail "You gave up"
+  | 15 => if d == 0 && s.job != 0 then Jobs.fail "You gave up"
+  | _ => if d == 0 then Jobs.skip
 
 /-- true while the world stands still -/
 def keys (i : Input) : G Bool := do
