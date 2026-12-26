@@ -4,9 +4,9 @@ An open-world driving and crime sandbox that runs in the browser, with its game,
 
 **[Play it in the browser](https://pragyaangaur.dev/san-leandreas/)** with a keyboard and a mouse. The download is under 2 MB, and the city takes a few seconds to build.
 
-![The title screen, with the camera flying over the city towards the hills](docs/title.jpg)
+![Downtown at twilight on the San Leandreas title screen](docs/title.jpg)
 
-Lean is a proof assistant, and it is also a normal programming language that compiles to C. This project takes the second half of that sentence seriously. It reads the intermediate code that Lean produces and turns it into WebAssembly directly, so no C compiler and no Emscripten are involved. The city, the cars, the people, the textures, the music and the sound effects are all computed by Lean code when the page loads or while you play, and there is not a single model, image or audio file in the repository.
+Lean is a proof assistant, and it is also a normal programming language that compiles to C. This project takes the second half of that sentence seriously. It reads the intermediate code that Lean produces and turns it into WebAssembly directly, so no C compiler and no Emscripten are involved. The city, the cars, the people, the textures, the music and the sound effects are all computed by Lean code when the page loads or while you play, and the game loads no external models, images or audio files.
 
 The streets are full of jokes about theorem proving. When you die the screen says `This declaration uses 'sorry'`.
 
@@ -24,9 +24,9 @@ The map is a city of 13 by 9 blocks between a beach and a range of hills, about 
 
 ![Driving down the Omega Strip in the late afternoon](docs/strip.jpg)
 
-![Theo holds up a street kiosk while the clerk raises both hands](docs/kiosk.jpg)
+![The Ferris wheel and lighthouse on Coercion Pier](docs/pier.jpg)
 
-![Omar explains the next job at the docks](docs/crew.jpg)
+![Vera meets Theo in Quotient Park](docs/crew.jpg)
 
 ![Downtown Mathlib at night](docs/downtown.jpg)
 
@@ -56,7 +56,7 @@ scripts/build.sh
 python3 -m http.server 8423 -d web
 ```
 
-Then open `http://localhost:8423`. The project does not depend on Mathlib or on any other Lean package. A build from a fresh clone takes about a minute on an Apple silicon laptop.
+Then open `http://localhost:8423`. The project does not depend on Mathlib or on any other Lean package. A build from a fresh clone can take a few minutes on an Apple silicon laptop.
 
 To check the compiler alone, build the small program in `Test.lean` and run it under Node. It prints its results and the growth of the heap over 2,000 runs, which should be 0.
 
@@ -79,17 +79,17 @@ node scripts/test.mjs .lake/test.wasm
 
 More detail is in [docs/how-it-works.md](docs/how-it-works.md).
 
-![Rain on the Omega Strip at dusk](docs/rain.jpg)
+![Rain in Downtown Mathlib at dusk](docs/rain.jpg)
 
 ## Limits
 
-This is a small project beside a commercial open-world game, and it does not match one. The people come from eight body shapes with drawn faces that do not move when they speak, and there is no voice acting. The list below says what is known to be missing or untested.
+Characters share eight procedural body types. They blink, gesture and move their jaws during dialogue. Speech is subtitled, with no voice acting or phoneme matching. Storefronts and the Ferris wheel are scenery.
 
 - All 14 jobs were completed by test scripts, which mostly move the player from target to target. The jump and the job where you follow a car were also driven by a simple steering script. The author has also finished the whole story by hand. The difficulty has been tried by one player only.
 - Steering, weapons, crimes and police levels were measured by scripts. The feel of the steering and the strength of the police have not been tested with a group of players.
-- The game was measured on one machine, an Apple silicon laptop, in one Chromium browser. It ran at 120 frames per second in a 1280 by 800 window, with the automatic picture size at 75 percent. It keeps the graphics chip busy, so a laptop gets warm. A smaller picture size in the sandbox menu helps. Weaker graphics hardware, Firefox and Safari are untested.
+- The default frame limit is 60 fps. Press Tab and choose **Frame limit** to turn it off on a high refresh rate display. **Picture size** controls the internal resolution separately. The browser tests ran in Chromium on Apple silicon. Weaker graphics hardware, Firefox and Safari are untested.
 - Gamepad support is written and has never been tried with a real gamepad. Touch screens are not supported.
-- The sound was tuned by measuring its samples for clicks, harsh high tones and loudness. Nobody has tuned it by ear.
+- Audio tests capture samples without playing them. The mix still needs a listening pass.
 - A script compared the solid shapes with the drawn walls at street level, and they agree to within half a metre. Awnings and the equipment on roofs are drawn without a solid shape. People other than the player do not climb.
 - Nothing about the game is proved. Lean is used here as a programming language, and the compiler and its runtime have tests and no correctness proof.
 - Natural numbers are limited to 31 bits in the compiled code. Arithmetic beyond that stops the program.

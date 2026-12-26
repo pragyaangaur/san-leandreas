@@ -18,12 +18,24 @@ Two limits follow from the design. Natural numbers have 31 bits, and there is no
 2. Four shadow maps are drawn around the camera.
 3. The scene is drawn into a buffer of colour, normal, roughness and motion.
 4. Ambient occlusion, sunlight, street lamps and headlights are added from that buffer.
-5. The sky is a dome picture with ray marched clouds. One sixteenth of it is renewed per frame.
+5. The sky is a dome picture with ray marched clouds. One sixteenth of it is renewed per frame. A jump in the clock refreshes the whole dome and clears the temporal history. The moon takes over the shadow maps after dark while the atmosphere still uses the position of the sun below the horizon.
 6. Light shafts, the sea, smoke, fire, rain and tracers follow.
 7. Temporal antialiasing joins the frame with the earlier ones. This also allows the scene to be drawn at a smaller size than the window.
 8. Bloom, exposure and colour are applied, and the interface is drawn on top.
 
-The game measures its own frame time and changes the internal picture size to keep the speed steady.
+The browser passes refresh intervals to Lean through `Export.tick`. At the default 60 fps limit, Lean accumulates time between frames and carries fractional intervals over on displays such as 144 Hz. Input stays queued until a frame is drawn. The game also measures frame time and changes the internal picture size. The silent test harness can bypass the limiter with `Export.frame` for deterministic steps.
+
+The Ferris wheel is one rotating mesh and twenty instances of a single cabin. Each cabin follows its attachment point with an upright orientation. The deck, piles and supports have collision geometry. The moving wheel is scenery.
+
+Downtown offices span four panes of glass. The shader intersects a view ray with the room and a second plane for desks and screens. The room seed stays the same across the panes. Each animated sign shares a palette entry with a light on the pavement. The skybridges use the same pair of tower positions for geometry and collision.
+
+## People
+
+The generator samples a field of blended capsules and makes one vertex per cell where the field changes sign. The grid narrows above the shoulders so the eyes, cheekbones and jaw get finer cells. Each vertex follows up to two bones. Hair, jewellery, boots and jacket panels use the same bone transforms.
+
+Each of the eight styles also has a coarse mesh sampled at 34 mm intervals. Both versions share the pose, colours and shadow passes. At a normal field of view the crowd switches to the simpler mesh beyond 29 metres. The player and story actors keep their detailed meshes.
+
+Dialogue shots use the camera focus distance for background blur and for positioning two lights. One lights the speaker's face and the other outlines their hair and shoulders. The jaw follows a synthetic speech envelope. A separate phase controls each actor's blink.
 
 ## Vehicles
 
@@ -45,7 +57,9 @@ A key is either up or down, so the wheels of the player's car follow a damped sp
 
 ## Sound
 
-Lean writes blocks of 1470 stereo samples. Engines, tyres, wind, rain, sirens and guns are synthesised from oscillators and noise. A radio station is a chord list, a bass pattern and a drum grid that the synthesiser plays. The saw and pulse waves have rounded corners, because a sharp corner folds into tones that sound harsh. Each sound event has its own voice, so a new shot never cuts off the last one, and an echo and a limiter work on the sum.
+Lean writes blocks of 1470 stereo samples. Engines, tyres, wind, rain, sirens and guns are synthesised from oscillators and noise. The nearest prominent passing engine and the strongest police siren are panned relative to the camera. Their pitch changes with relative speed along the line of sight. Gear changes briefly cut the engine tone and releasing boost lets the turbine spin down. On the beach, two independent noise streams follow a slow wave envelope.
+
+Each radio station has a chord progression, a bass pattern, a drum grid and a two-bar lead melody. A circular delay line reads the lead and arpeggio back a dotted eighth note later. The radio fades down near a police siren. The saw and pulse waves have rounded corners, because a sharp corner folds into tones that sound harsh. Each sound event has its own voice, so a new shot never cuts off the last one, and an echo and a limiter work on the sum.
 
 The world is solid through boxes. Round towers and tanks are several boxes turned around one centre, and the box of a tower is made from the same outline as its walls. A person on foot steps over anything lower than 42 centimetres, stands on roofs and cars, and climbs an edge at chest height when they jump at it.
 
