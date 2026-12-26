@@ -16,7 +16,8 @@ def slice : UInt32 := 147
 def tab : UInt32 := 4096
 def buf : UInt32 := 4096 + 8192
 def echo : UInt32 := buf + 1470 * 8
-def echoN : UInt32 := 16384
+-- A dotted eighth at the slowest station (78 BPM) takes 25,442 samples.
+def echoN : UInt32 := 32768
 /-- what the world sends into the room, one slice long, and the four delay lines of the room -/
 def send : UInt32 := echo + echoN * 4
 def room : UInt32 := send + 147 * 4
@@ -286,16 +287,21 @@ structure Station where
   snare : Array Nat
   hat : Array Nat
   arp : Array Nat
+  /-- Two bars of call and response in chord degrees. Zero sustains the tail. -/
+  hook : Array Nat
   bright : Float
   deriving Inhabited
 
 def stations : Array Station := #[
   { bpm := 104, roots := #[0, 8, 3, 10], thirds := #[3, 4, 4, 4], bass := #[1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 2], kick := #[1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
-    snare := #[0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1], hat := #[1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1], arp := #[1, 2, 3, 4, 3, 2, 1, 2, 3, 4, 3, 2, 4, 3, 2, 3], bright := 0.22 },
+    snare := #[0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1], hat := #[1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1], arp := #[1, 2, 3, 4, 3, 2, 1, 2, 3, 4, 3, 2, 4, 3, 2, 3],
+    hook := #[3,0,0,0,2,0,1,0,0,0,3,0,4,0,0,0, 0,0,2,0,0,0,3,0,1,0,0,0,0,0,0,0], bright := 0.22 },
   { bpm := 78, roots := #[5, 3, 1, 0], thirds := #[4, 3, 4, 3], bass := #[1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2, 0, 0], kick := #[1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0],
-    snare := #[0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], hat := #[1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0], arp := #[3, 0, 0, 2, 0, 0, 4, 0, 1, 0, 0, 3, 0, 2, 0, 0], bright := 0.08 },
+    snare := #[0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], hat := #[1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0], arp := #[3, 0, 0, 2, 0, 0, 4, 0, 1, 0, 0, 3, 0, 2, 0, 0],
+    hook := #[0,0,2,0,0,0,0,0,0,0,3,0,2,0,0,0, 1,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0], bright := 0.08 },
   { bpm := 142, roots := #[0, 0, 5, 3], thirds := #[3, 3, 3, 4], bass := #[1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 2, 1, 2], kick := #[1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0],
-    snare := #[0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0], hat := #[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], arp := #[4, 0, 4, 3, 0, 4, 2, 0, 4, 0, 1, 2, 0, 3, 0, 4], bright := 0.34 }]
+    snare := #[0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0], hat := #[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], arp := #[4, 0, 4, 3, 0, 4, 2, 0, 4, 0, 1, 2, 0, 3, 0, 4],
+    hook := #[1,0,0,3,0,0,1,0,4,0,0,0,3,0,0,0, 0,0,2,0,0,0,1,0,3,0,0,2,0,0,1,0], bright := 0.34 }]
 
 def hz (half : Float) : Float := 55.0 * (2.0 : Float).pow (half / 12.0)
 
@@ -315,12 +321,19 @@ def music (i0 : UInt32) (st : Station) (vol : Float) : BaseIO Unit := do
     if b > 0 && part != 3 then s a 107 (hz (root + (if b == 2 then 12.0 else 0.0))); s a 108 1.0
     let r := st.arp[q]!
     if r > 0 && part != 0 then s a 110 (hz (36.0 + chord[r - 1]! + (if (k / 32) % 2 == 1 && q % 5 == 0 then 12.0 else 0.0))); s a 111 1.0
+    -- The lead trades phrases with the arpeggiator, then rings over the breakdown.
+    let degree := st.hook[k % 32]!
+    if degree > 0 && (part == 2 || (part == 3 && bar < 2)) then
+      s a 130 (hz (24.0 + chord[degree - 1]!))
+      s a 131 1
     if st.kick[q]! > 0 && part != 3 then s a 116 0.0
     if st.snare[q]! > 0 && part != 0 then s a 117 1.0
     if st.hat[q]! > 0 then s a 118 (if q % 4 == 2 then 1.0 else 0.55)
   let f0 ← g a 112; let f1 ← g a 113; let f2 ← g a 114; let f3 ← g a 115
   let fb ← g a 107; let fr ← g a 110
   let br := st.bright
+  let target ← g a 130
+  let delay := (rate * 45.0 / st.bpm).toUInt32
   for i in [0:slice.toNat] do
     let kt ← g a 116
     s a 116 (kt + 1.0 / rate)
@@ -350,16 +363,25 @@ def music (i0 : UInt32) (st : Station) (vol : Float) : BaseIO Unit := do
     let soft ← lp a 129 ns 0.60
     let hi := soft - (← lp a 122 soft 0.35)
     let sn := (0.45 * hi + 0.75 * (← lp a 123 ns 0.20)) * ls * ls
-    -- an echo of the lead crosses the two channels
-    let e := (load32 (a + 8))
-    let e ← e
-    let ep := a + echo + (e &&& (echoN - 1)) * 4
-    let old ← loadF32 ep
-    storeF32 ep (arp * lr * 0.5 + old * 0.42)
-    store32 (a + 8) (if e + 1 ≥ (rate * 60.0 / st.bpm * 0.75 * 0.66).toUInt32 % echoN then 0 else e + 1)
+    -- A soft electric key with a short metallic attack and detuned sustain.
+    -- Cells 130–136 hold the target, envelope, pitch, phases and delay filter.
+    let env := (← g a 131) * 0.999914
+    s a 131 env
+    let level ← lp a 132 env 0.004
+    let freq ← lp a 133 target 0.003
+    let body ← ph a 134 (freq / rate)
+    let overtone ← ph a 135 (2.006 * freq / rate)
+    let bell := (← wave a body) + (← wave a overtone) * level * (0.25 + br)
+    let lead := bell * level * duck
+    -- Tempo-synced echo. The write head runs continuously across station changes.
+    let e ← load32 (a + 8)
+    let tap := (e + echoN - delay) &&& (echoN - 1)
+    let old ← lp a 136 (← loadF32 (a + echo + tap * 4)) 0.28
+    storeF32 (a + echo + e * 4) (arp * lr * 0.5 + lead * 0.27 + old * 0.42)
+    store32 (a + 8) ((e + 1) &&& (echoN - 1))
     let mid := pad * 0.085 * duck + bass * 0.34 * lb * duck + kick * 0.55 + sn * 0.30 + hi * lh * 0.075
     let v ← lp a 124 vol 0.0005
-    add a (i0 + i.toUInt32) ((mid + arp * lr * 0.13 + old * 0.10) * v) ((mid + arp * lr * 0.10 + old * 0.20) * v)
+    add a (i0 + i.toUInt32) ((mid + lead * 0.106 + arp * lr * 0.13 + old * 0.10) * v) ((mid + lead * 0.082 + arp * lr * 0.10 + old * 0.20) * v)
 
 /-- The master: it removes the part below hearing, turns loud moments down smoothly, and rounds what is left above the limit. Cells 160 to 165. -/
 def master (vol : Float) : BaseIO Unit := do
@@ -443,7 +465,7 @@ def run : G Unit := do
     for v in [0:voices] do event a i0 (voice0 + v.toUInt32 * 8)
     reverb a i0 (if Map.inCity me.x me.z then 0.74 else 0.55)
     let on := w.radio > 0 && (car.isSome || !w.started)
-    if on || (← g a 124) > 0.001 then music a i0 stations[(fmax (w.radio.toFloat - 1.0) 0.0).toUInt32.toNat]! (if on then (if w.menu ≥ 2 then 0.25 else 0.5) else 0.0)
+    if on || (← g a 124) > 0.001 then music a i0 stations[(fmax (w.radio.toFloat - 1.0) 0.0).toUInt32.toNat]! (if on then (if w.menu ≥ 2 then 0.25 else 0.5 - 0.12 * sirens) else 0.0)
   master a (w.volume * w.volume * 1.05)
   GL.audio (a + buf) frames
 end Audio
