@@ -21,6 +21,22 @@ def frame (dt : Float) : BaseIO Unit := do
   let ((), g) ← (Loop.frame dt).run (← rootTake 0)
   rootPut g
 
+/-- Browser refresh callback. Return the elapsed time rendered, or zero when waiting.
+Keep fractional refresh intervals across frames (e.g. 144 Hz), but never catch up after a stall.
+Input stays queued on skipped refreshes. The frame export still steps exact test intervals. -/
+def tick (dt : Float) : BaseIO Float := do
+  let g ← rootTake 0
+  let elapsed := g.pendingTime + dt
+  let budget := elapsed + g.frameLead
+  let period := 1.0 / 60.0
+  if g.capped && budget < period - 0.00075 then
+    rootPut { g with pendingTime := elapsed }
+    return 0
+  let lead := if !g.capped || dt ≥ period then 0.0 else clampF (budget - period) (-0.00075) (0.75 * period)
+  let ((), g) ← (Loop.frame elapsed).run { g with pendingTime := 0, frameLead := lead }
+  rootPut g
+  return elapsed
+
 /-- for tests: move the player and set the clock -/
 def put (x z yaw pitch hour : Float) : BaseIO Unit := do
   let g ← rootTake 0

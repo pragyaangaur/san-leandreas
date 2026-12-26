@@ -46,7 +46,8 @@ def act (k : Nat) (d : Float) : G Unit := do
   | 13 => if d == 0 then modify fun s => { s with auto := !s.auto } else modify fun s => { s with auto := false, scale := clampF (s.scale + (if d > 0 then 0.1 else -0.1)) 0.3 1.0 }
   | 14 => if d != 0 then modify fun s => { s with volume := clampF (s.volume + (if d > 0 then 0.1 else -0.1)) 0.0 1.0, saveT := 0 }
   | 15 => if d == 0 && s.job != 0 then Jobs.fail "You gave up"
-  | _ => if d == 0 then Jobs.skip
+  | 16 => if d == 0 then Jobs.skip
+  | _ => modify fun s => { s with capped := !s.capped, saveT := 0 }
 
 /-- true while the world stands still -/
 def keys (i : Input) : G Bool := do
@@ -76,12 +77,14 @@ def keys (i : Input) : G Bool := do
 
 def load : G Unit := do
   let num := fun (k : UInt32) (d : Float) => (do let x ← GL.load k; return if x ≥ 0.0 then x else d : BaseIO Float)
+  let cap ← num 6 1
   let cash ← num 0 250; let done ← num 5 0; let gems ← num 2 0; let jump ← num 3 0; let volume ← num 4 0.5
-  modify fun s => { s with cash := cash.toUInt32.toNat, done := done.toUInt32.toNat, gems := gems.toUInt32.toNat, bestJump := jump, volume, saveT := 10, freeAmmo := gems.toUInt32 == 0x3FFFFFFF }
+  modify fun s => { s with cash := cash.toUInt32.toNat, done := done.toUInt32.toNat, gems := gems.toUInt32.toNat, bestJump := jump, volume, capped := cap != 0, saveT := 10, freeAmmo := gems.toUInt32 == 0x3FFFFFFF }
 
 def save (dt : Float) : G Unit := do
   let s ← get
   if s.saveT ≤ 0.0 then
+    GL.save 6 (if s.capped then 1 else 0)
     GL.save 0 s.cash.toFloat; GL.save 5 s.done.toFloat; GL.save 2 s.gems.toFloat; GL.save 3 s.bestJump; GL.save 4 s.volume
     set { s with saveT := 10 }
   else set { s with saveT := s.saveT - dt }

@@ -359,6 +359,9 @@ structure World where
   radioT : Float := 0
   scale : Float := 0.75
   ftime : Float := 0.016
+  capped : Bool := true
+  pendingTime : Float := 0
+  frameLead : Float := 0
   auto : Bool := true
   started : Bool := false
   /-- sound events of this frame: bits 0 shot, 1 blast, 2 crash, 3 pick up, 4 jingle, 5 door, 6 step, 7 hit, 8 horn, 9 fail, 10 thunder, 11 click -/

@@ -451,7 +451,8 @@ def rows (s : World) : Array (String × String) := #[
   ("Time of day", s!"{pad2 s.hour.toUInt32.toNat}:00"), ("Gravity", (gravNames.find? fun g => (g.2 - s.grav).abs < 0.01).elim "?" (·.1)), ("Speed of time", (slowNames.find? fun g => (g.2 - s.slow).abs < 0.01).elim "?" (·.1)),
   ("Police", onOff !s.noHeat), ("Damage to me", onOff !s.noHurt), ("Free ammo", onOff s.freeAmmo), ("Angry drivers", onOff s.angry), ("Repair and heal", "ENTER"), ("Remove my objects", "ENTER"),
   ("Picture size", if s.auto then "AUTO" else s!"{(s.scale * 100.0).round.toUInt32}%"), ("Volume", s!"{(s.volume * 100.0).round.toUInt32}%"),
-  ("Give up this job", if s.job == 0 then "NO JOB" else "ENTER"), ("Skip this job", match Jobs.toSkip s with | some k => s!"JOB {k + 1}, ENTER" | none => "NO JOB")]
+  ("Give up this job", if s.job == 0 then "NO JOB" else "ENTER"), ("Skip this job", match Jobs.toSkip s with | some k => s!"JOB {k + 1}, ENTER" | none => "NO JOB"),
+  ("Frame limit", if s.capped then "60 FPS" else "OFF")]
 
 def sandbox (s : World) : BaseIO Unit := do
   let u := c.u
@@ -467,7 +468,7 @@ def sandbox (s : World) : BaseIO Unit := do
     if on then box c (x + 8.0 * u) yy (w - 16.0 * u) (rh - 2.0 * u) (6.0 * u) gold 0.95
     let col := if on then ink else white
     text c a (x + 22.0 * u) (yy + 18.0 * u) (15.0 * u) 0 col 1
-    let v := if on && i < 15 && b != "ENTER" then s!"< {b} >" else b
+    let v := if on && (i < 15 || i == 17) && b != "ENTER" then s!"< {b} >" else b
     let tw ← textW c v 1 (15.0 * u)
     text c v (x + w - 22.0 * u - tw) (yy + 18.0 * u) (15.0 * u) 1 col 1
   text c "Arrows choose, ENTER does it, TAB closes" (x + 22.0 * u) (y + 64.0 * u + rh * rs.size.toFloat + 24.0 * u) (13.0 * u) 0 white 0.7
