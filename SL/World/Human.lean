@@ -50,20 +50,25 @@ def prims (style : Nat) : Array Prim :=
     ⟨⟨0.150 * sh, 1.428, -0.014⟩, ⟨0.034, 1.508, -0.020⟩, 0.037, 0.035, 1, top, 0.05⟩,
     ⟨⟨-0.150 * sh, 1.428, -0.014⟩, ⟨-0.034, 1.508, -0.020⟩, 0.037, 0.035, 1, top, 0.05⟩,
     -- neck
-    ⟨⟨0, 1.45, -0.016⟩, ⟨0, 1.585, 0.000⟩, if f then 0.050 else 0.062, if f then 0.046 else 0.057, 2, skin, 0.03⟩,
+    ⟨⟨0, 1.45, -0.016⟩, ⟨0, 1.585, 0.000⟩, if f then 0.047 else 0.056, if f then 0.043 else 0.052, 2, skin, 0.03⟩,
     -- skull, forehead, cheeks, jaw
     ⟨⟨0, 1.698, -0.034⟩, ⟨0, 1.690, -0.020⟩, 0.084, 0.084, 2, skin, 0.03⟩,
     ⟨⟨-0.018, 1.700, 0.012⟩, ⟨0.018, 1.700, 0.012⟩, 0.068, 0.068, 2, skin, 0.03⟩,
-    ⟨⟨0.036, 1.655, 0.040⟩, ⟨-0.036, 1.655, 0.040⟩, 0.036, 0.036, 2, skin, 0.03⟩,
-    ⟨⟨if f then 0.044 else 0.050, 1.622, 0.004⟩, ⟨0.010, if f then 1.588 else 1.583, 0.052⟩, 0.030, 0.026, 2, skin, 0.03⟩,
-    ⟨⟨if f then -0.044 else -0.050, 1.622, 0.004⟩, ⟨-0.010, if f then 1.588 else 1.583, 0.052⟩, 0.030, 0.026, 2, skin, 0.03⟩,
-    ⟨⟨-0.012, 1.612, 0.052⟩, ⟨0.012, 1.612, 0.052⟩, 0.032, 0.032, 2, skin, 0.03⟩,
+    ⟨⟨0.036, 1.655, 0.042⟩, ⟨-0.036, 1.655, 0.042⟩, 0.036, 0.036, 2, skin, 0.03⟩,
+    ⟨⟨if f then 0.044 else 0.050, 1.622, 0.004⟩, ⟨0.010, if f then 1.595 else 1.588, 0.052⟩, 0.030, 0.024, 2, skin, 0.024⟩,
+    ⟨⟨if f then -0.044 else -0.050, 1.622, 0.004⟩, ⟨-0.010, if f then 1.595 else 1.588, 0.052⟩, 0.030, 0.024, 2, skin, 0.024⟩,
+    ⟨⟨-0.012, 1.612, 0.054⟩, ⟨0.012, 1.612, 0.054⟩, 0.032, 0.032, 2, skin, 0.03⟩,
+    -- The orbital rims and cheek bones catch the side light.
+    ⟨⟨0.030, 1.675, 0.064⟩, ⟨0.037, 1.675, 0.061⟩, 0.017, 0.015, 2, skin, 0.009⟩,
+    ⟨⟨-0.030, 1.675, 0.064⟩, ⟨-0.037, 1.675, 0.061⟩, 0.017, 0.015, 2, skin, 0.009⟩,
+    ⟨⟨0.041, 1.657, 0.054⟩, ⟨0.055, 1.659, 0.038⟩, 0.022, 0.02, 2, skin, 0.016⟩,
+    ⟨⟨-0.041, 1.657, 0.054⟩, ⟨-0.055, 1.659, 0.038⟩, 0.022, 0.02, 2, skin, 0.016⟩,
     -- brow, nose, lips, ears
     ⟨⟨0.014, 1.697, 0.071⟩, ⟨0.044, 1.695, 0.057⟩, 0.011, 0.010, 2, skin, 0.018⟩,
     ⟨⟨-0.014, 1.697, 0.071⟩, ⟨-0.044, 1.695, 0.057⟩, 0.011, 0.010, 2, skin, 0.018⟩,
     ⟨⟨0, 1.684, 0.077⟩, ⟨0, 1.647, 0.096⟩, 0.0085, if f then 0.0105 else 0.0125, 2, skin, 0.014⟩,
-    ⟨⟨-0.010, 1.641, 0.085⟩, ⟨0.010, 1.641, 0.085⟩, 0.0095, 0.0095, 2, skin, 0.010⟩,
-    ⟨⟨-0.014, 1.610, 0.078⟩, ⟨0.014, 1.610, 0.078⟩, 0.0095, 0.0095, 2, skin, 0.010⟩,
+    ⟨⟨-0.010, 1.641, 0.083⟩, ⟨0.010, 1.641, 0.083⟩, 0.0095, 0.0095, 2, skin, 0.010⟩,
+    ⟨⟨-0.014, 1.610, 0.082⟩, ⟨0.014, 1.610, 0.082⟩, 0.0095, 0.0095, 2, skin, 0.010⟩,
     ⟨⟨0.080, 1.648, -0.016⟩, ⟨0.085, 1.682, -0.022⟩, 0.012, 0.016, 2, skin, 0.008⟩,
     ⟨⟨-0.080, 1.648, -0.016⟩, ⟨-0.085, 1.682, -0.022⟩, 0.012, 0.016, 2, skin, 0.008⟩]
   let short : Array Prim := #[⟨⟨0, 1.712, -0.040⟩, ⟨0, 1.722, 0.004⟩, 0.090, 0.078, 2, 3, 0.012⟩, ⟨⟨0, 1.66, -0.052⟩, ⟨0, 1.69, -0.050⟩, 0.074, 0.084, 2, 3, 0.015⟩]
@@ -99,6 +104,9 @@ def prims (style : Nat) : Array Prim :=
     ⟨⟨s * 0.310 * sh, 0.835, 0.046⟩, ⟨s * 0.300 * sh, 0.765, 0.056⟩, 0.0135, 0.0105, fa, skin, 0.010⟩,
     ⟨⟨s * 0.312 * sh, 0.832, 0.022⟩, ⟨s * 0.302 * sh, 0.758, 0.032⟩, 0.0140, 0.0110, fa, skin, 0.010⟩,
     ⟨⟨s * 0.300 * sh, 0.870, 0.046⟩, ⟨s * 0.282 * sh, 0.822, 0.070⟩, 0.0140, 0.0110, fa, skin, 0.012⟩,
+    ⟨⟨s * 0.307 * sh, 0.867, 0.008⟩, ⟨s * 0.310 * sh, 0.831, -0.004⟩, 0.021, 0.018, fa, skin, 0.014⟩,
+    ⟨⟨s * 0.313 * sh, 0.832, 0.003⟩, ⟨s * 0.299 * sh, 0.766, 0.013⟩, 0.012, 0.009, fa, skin, 0.005⟩,
+    ⟨⟨s * 0.312 * sh, 0.833, -0.013⟩, ⟨s * 0.297 * sh, 0.781, -0.006⟩, 0.010, 0.008, fa, skin, 0.005⟩,
     -- thigh, knee, calf, shoe
     ⟨⟨s * 0.090 * hip, 0.90, -0.004⟩, ⟨s * 0.102, 0.52, 0.010⟩, 0.090 * hip, 0.062, th, if style == 5 then skin else 2, 0.035⟩,
     ⟨⟨s * 0.104, 0.50, 0.008⟩, ⟨s * 0.107, 0.36, -0.016⟩, 0.058, 0.060, th + 1, if style == 5 then skin else 2, 0.025⟩,
@@ -135,7 +143,85 @@ def shell (rows : Array (Float × Float × Float × Float)) (bone col region : U
     (⟨a.sin * w * ripple, y, z + a.cos * d * ripple⟩ : V3)
   grid (rows.size - 1) 32 pos (fun _ _ => (col, part region bone, 0.0)) true
 
+/-- Mechanic's bib, formalwear and the asymmetric optical rig share the
+skeleton of the base mesh. Details stay rigid around the head and sternum. -/
+def accessories (style : Nat) : BaseIO Unit := do
+  let black := rgb 26 27 36
+  let gold := rgb 241 172 88
+  let silver := rgb 184 197 206
+  let linen := rgb 232 223 202
+  let violet := rgb 184 83 251
+  let weld := rgb 249 93 28
+  let hardware := part 12 2
+  let strap := part 11 1
+  let cloth := part 11 2
+  if style == 6 then
+    -- Welding goggles pushed up over the brow, with concentric rims.
+    let denim := rgb 35 55 71
+    let trim := rgb 125 82 56
+    beam ⟨-0.046,1.735,0.085⟩ ⟨0.046,1.735,0.085⟩ 0.009 6 silver hardware
+    for side in [-1.0,1.0] do
+      let x := side * 0.045
+      let lens := fun (z : Float) => (⟨x,1.735,z⟩ : V3)
+      beam (lens 0.041) (lens 0.098) 0.041 14 black cloth
+      beam (lens 0.088) (lens 0.101) 0.038 16 trim hardware
+      ball (lens 0.101) ⟨0.033,0.033,0.009⟩ 7 black (part 15 2)
+      beam ⟨side * 0.078,1.737,0.073⟩ ⟨side * 0.095,1.728,-0.058⟩ 0.012 7 trim cloth
+      -- Split moustache merging into the beard, cut short at the upper lip.
+      for i in [0:8] do
+        let t := i.toFloat / 7.0
+        let p : V3 := ⟨side * (0.003 + 0.023*t),1.624 - 0.005*t,0.09 - 0.014*t*t⟩
+        beam p (p + ⟨side * 0.009,-0.009 - 0.017*t*t,0.001⟩) 0.0045 5 linen (part 14 2)
+      -- Webbing follows chest curvature. A clasp secures each strap to the bib.
+      let path : Array V3 := #[⟨side*0.13,1.378,-0.099⟩,⟨side*0.122,1.461,-0.069⟩,
+        ⟨side*0.121,1.497,-0.008⟩,⟨side*0.119,1.47,0.075⟩,⟨side*0.12,1.392,0.106⟩,
+        ⟨side*0.104,1.327,0.125⟩,⟨side*0.094,1.239,0.134⟩]
+      let w : V3 := ⟨0.024,0,0⟩
+      for i in [0:path.size-1] do
+        let a := path[i]!; let b := path[i+1]!
+        quad (a-w) (b-w) (b+w) (a+w) denim strap
+        beam (a+w) (b+w) 0.0024 5 trim strap
+        beam (a-w) (b-w) 0.0024 5 trim strap
+      bx (side*0.106) 1.321 0.126 0.028 0.025 0.007 silver (part 12 1)
+      bx (side*0.106) 1.326 0.133 0.021 0.015 0.005 black strap
+    shell #[(0.965,0.194,0.14,0),(1.08,0.207,0.168,0.007),(1.16,0.206,0.164,0.008),
+      (1.24,0.193,0.141,0),(1.302,0.19,0.136,0)] 1 denim 11
+    bx 0 1.198 0.152 0.076 0.068 0.009 black strap
+    bx 0 1.25 0.163 0.076 0.012 0.003 weld strap
+  if style == 2 then
+    -- Swept silver hair, folded collar, lapel pin and a pocket square.
+    for i in [0:19] do
+      let t := (i.toFloat - 9.0) / 9.0
+      let x := 0.072 * t
+      let y := 1.787 - 0.047*t*t
+      let tone := shade linen (rndR 88 i.toUInt32 0.77 1)
+      ball ⟨x,y,-0.023⟩ ⟨0.019,0.031,0.075⟩ 6 tone (part 14 2)
+      beam ⟨x,y-0.024,0.053-0.038*t*t⟩ ⟨x-0.007,y+0.018,-0.022⟩ 0.015 7 tone (part 14 2)
+    shell #[(1.449,0.107,0.094,-0.012),(1.488,0.08,0.082,-0.012),(1.519,0.068,0.066,-0.012)] 1 linen 11
+    for side in [-1.0,1.0] do
+      beam ⟨side*0.083,1.462,0.059⟩ ⟨side*0.025,1.39,0.104⟩ 0.013 6 linen strap
+      beam ⟨side*0.129,1.39,0.106⟩ ⟨side*0.024,1.169,0.139⟩ 0.003 5 gold (part 12 1)
+    ball ⟨0,1.449,0.086⟩ ⟨0.024,0.031,0.018⟩ 6 (rgb 102 14 39) strap
+    bx 0 1.378 0.114 0.024 0.009 0.006 gold (part 12 1)
+    ball ⟨0.102,1.365,0.101⟩ ⟨0.012,0.012,0.006⟩ 6 gold (part 12 1)
+    bx 0.134 1.31 0.118 0.034 0.019 0.004 (rgb 114 22 42) strap
+  if style == 1 then
+    -- An optical reader and a fine chain that runs to the earpiece.
+    let arc := fun (i : Nat) =>
+      let a := i.toFloat * pi / 12
+      (⟨0.034 + 0.029*a.cos,1.677 + 0.024*a.sin,0.091 - 0.008*a.cos⟩ : V3)
+    for i in [0:24] do
+      beam (arc i) (arc (i+1)) 0.0026 5 (if i < 8 then violet else silver) (if i < 8 then part 13 2 else hardware)
+    beam (arc 0) ⟨0.098,1.674,-0.014⟩ 0.006 6 black hardware
+    ball ⟨0.097,1.659,-0.011⟩ ⟨0.012,0.024,0.016⟩ 7 violet (part 13 2)
+    shell #[(1.453,0.13,0.099,-0.013),(1.508,0.086,0.078,-0.01),(1.537,0.063,0.069,-0.009)] 1 black 11
+    shell #[(1.517,0.083,0.079,-0.01),(1.522,0.079,0.078,-0.01)] 1 violet 13
+    for j in [0:3] do
+      let x := 0.078 + 0.015 * j.toFloat
+      beam ⟨x,1.312,0.115⟩ ⟨x+0.022,1.349,0.104⟩ 0.0045 6 violet (part 13 1)
+
 def wardrobe (style : Nat) : BaseIO Unit := do
+  accessories style
   let dark := rgb 27 33 45
   let leather := rgb 50 56 69
   let nickel := rgb 171 185 198
@@ -155,12 +241,26 @@ def wardrobe (style : Nat) : BaseIO Unit := do
       let u := (i.toFloat - 11.0) / 11.0
       let x := 0.074 * u
       let y := 1.781 - 0.046 * u * u
-      let lean := if f then -0.016 * u else 0.02
-      let high := rndR 35 i.toUInt32 0.006 0.022
+      let lean := if f then -0.016 * u else 0.014 - 0.008 * u
+      let high := rndR 35 i.toUInt32 0.005 0.016 + (if style == 0 then 0.021 * (1 - u*u) else 0)
       let tone := shade white (rndR 36 i.toUInt32 0.64 1.0)
       ball ⟨x, y + high, -0.028⟩ ⟨0.018, 0.026, 0.061⟩ 5 tone hair
       beam ⟨x, y + high, -0.013⟩ ⟨x - lean, y - 0.017, 0.055 - 0.037 * u * u⟩ 0.011 6 tone hair
       ball ⟨x - lean, y - 0.017, 0.047 - 0.037 * u * u⟩ ⟨0.013, 0.017, 0.019⟩ 5 tone hair
+  if style == 4 then
+    -- Stitched brim, headband and a metallic badge over the peak.
+    ball ⟨0,1.731,0.102⟩ ⟨0.095,0.013,0.084⟩ 10 dark (part 11 2)
+    ball ⟨0,1.742,-0.013⟩ ⟨0.105,0.096,0.115⟩ 12 dark (part 11 2)
+    ball ⟨0,1.778,0.094⟩ ⟨0.023,0.022,0.006⟩ 7 gold metal
+    beam ⟨-0.078,1.734,0.146⟩ ⟨0.078,1.734,0.146⟩ 0.003 6 gold metal
+    -- A single earpiece with a wraparound cable and a status light.
+    for i in [0:13] do
+      let a := (i.toFloat - 3.0) * 0.32
+      let b := a + 0.32
+      let atAngle := fun (t : Float) => (⟨0.093,1.662 + 0.032*t.sin,-0.014 + 0.021*t.cos⟩ : V3)
+      beam (atAngle a) (atAngle b) 0.004 5 dark (part 11 2)
+    ball ⟨0.097,1.667,-0.011⟩ ⟨0.013,0.022,0.017⟩ 6 nickel metal
+    ball ⟨0.107,1.667,-0.011⟩ ⟨0.006,0.012,0.009⟩ 5 ice (part 13 2)
   if style == 3 then
     for i in [0:10] do
       let a := i.toFloat * pi / 5.0
@@ -178,14 +278,23 @@ def wardrobe (style : Nat) : BaseIO Unit := do
         for i in [0:4] do
           let k := i.toFloat
           let x := side * (0.065 + k * 0.005)
-          beam ⟨x,1.731,0.011⟩ ⟨x + side * 0.008,1.658 - 0.014 * k,0.041 - k * 0.006⟩ (0.005 + 0.001 * k) 5 white hair
+          let lock := fun (t : Float) =>
+            let curve := (t * 6.28 + k * 0.33).sin
+            (⟨x + side * (0.006 * curve + 0.006 * t), 1.735 - t * (0.091 + 0.012*k),
+              0.033 + 0.012 * (t * 3.14).sin - k * 0.008⟩ : V3)
+          for j in [0:8] do
+            let t := j.toFloat / 8
+            beam (lock t) (lock (t + 0.125)) (0.009 * (1.0 - t)) 5 white hair
+    if style == 0 then
+      ball ⟨side * 0.088,1.643,-0.008⟩ ⟨0.006,0.006,0.006⟩ 5 nickel metal
     -- Wraparound lenses, bridge and arms. The lenses track the head bone.
     if style == 0 || style == 2 || style == 7 then
       let c := if style == 0 then gold else nickel
       let rim := fun (i : Nat) =>
         let a := i.toFloat * pi / 10.0
-        let t := a.cos
-        (⟨side * (0.041 + 0.034 * t), 1.674 + 0.022 * a.sin + 0.004 * t, 0.084 - 0.012 * t⟩ : V3)
+        let angular := fun (x : Float) => if style == 2 then x * (1.56 - 0.56 * x * x) else x
+        let t := angular a.cos
+        (⟨side * (0.041 + 0.034 * t), 1.674 + (if style == 2 then 0.016 else 0.022) * angular a.sin + 0.004 * t, 0.084 - 0.012 * t⟩ : V3)
       for i in [0:20] do
         let a := rim i; let b := rim (i+1)
         let o : V3 := ⟨side * 0.041,1.674,0.092⟩
@@ -204,11 +313,20 @@ def wardrobe (style : Nat) : BaseIO Unit := do
     shell #[(0.962,0.154,0.113,0), (0.972,0.181,0.128,0), (1.018,0.18,0.132,0)] 1 dark 11
     shell #[(1.004,0.18,0.132,0), (1.027,0.193,0.144,0), (1.066,0.19,0.139,0),
       (1.141,0.184,0.133,0), (1.25,w,0.134,0), (1.325,w,0.135,0), (1.393,w,0.111,-0.006),
-      (1.438,w * 0.89,0.087,-0.012), (1.485,0.108,0.08,-0.012)] 1 white 16
-    shell #[(1.454,0.128,0.096,-0.012), (1.495,0.11,0.093,-0.012),
-      (1.54,0.119,0.102,-0.014),(1.546,0.119,0.102,-0.014),(1.545,0.105,0.088,-0.014),
+      (1.438,w * 0.94,0.092,-0.012), (1.461,w * 0.81,0.087,-0.012), (1.492,0.108,0.08,-0.012)] 1 white 16
+    if style == 0 || style == 7 then
+      shell #[(1.454,0.128,0.096,-0.012), (1.495,0.11,0.093,-0.012),
+      (1.523,0.096,0.090,-0.014),(1.528,0.096,0.090,-0.014),(1.526,0.096,0.088,-0.014),
       (1.486,0.062,0.061,-0.014)] 1 dark 11
-    shell #[(1.521,0.119,0.102,-0.014),(1.531,0.12,0.103,-0.014)] 1 accent 13
+      shell #[(1.507,0.105,0.093,-0.014),(1.511,0.103,0.092,-0.014)] 1 accent 13
+    else
+      shell #[(1.449,0.139,0.097,-0.012),(1.482,0.118,0.096,-0.012),
+        (1.507,0.074,0.069,-0.012),(1.50,0.046,0.048,-0.012)] 1 dark 11
+      if style == 3 then
+        for side in [-1.0,1.0] do
+          beam ⟨side * 0.11,1.474,0.052⟩ ⟨0,1.37,0.127⟩ 0.004 6 gold (part 12 1)
+        ball ⟨0,1.359,0.132⟩ ⟨0.018,0.023,0.009⟩ 7 gold (part 12 1)
+        ball ⟨0,1.36,0.141⟩ ⟨0.01,0.014,0.005⟩ 6 ice (part 13 1)
     -- Hardware on the front, angled pockets and a pull tab.
     bx 0 1.267 0.141 0.011 0.047 0.006 nickel (part 12 1)
     for side in [-1.0, 1.0] do
@@ -216,9 +334,18 @@ def wardrobe (style : Nat) : BaseIO Unit := do
       let arm : UInt32 := if side > 0 then 3 else 5
       let lower := arm + 1
       let sleeve := fun (t : Float) => (⟨side * sh * (0.19 + t * 0.073),1.404 - 0.265 * t,0⟩ : V3)
-      ball (sleeve 0.05) ⟨0.079,0.08,0.081⟩ 7 white (part 16 arm)
-      beam (sleeve 0.05) (sleeve 0.83) 0.071 12 white (part 16 arm)
-      for k in [0.22,0.32] do beam (sleeve k) (sleeve (k+0.056)) 0.073 12 accent (part 11 arm)
+      -- Sew the sleeve into the chest along a sloping shoulder seam.
+      -- The first rows follow the torso, the cuff follows the upper arm.
+      let rows : Array (Float × Float × Float × UInt32) :=
+        #[(-0.268,0.098,0.029,255),(-0.215,0.142,0.06,210),(-0.158,0.178,0.076,155),
+          (-0.093,0.191,0.082,97),(0.018,0.194,0.085,65),(0.11,0.199,0.082,32),
+          (0.22,0.206,0.071,0),(0.45,0.223,0.069,0),(0.67,0.239,0.072,0),(0.83,0.251,0.069,0)]
+      let pos := fun (i j : Nat) =>
+        let (t, x, r, _) := rows[i]!
+        let a := j.toFloat * pi / 10
+        (⟨side * sh * x + a.sin * r, 1.404 - 0.265 * t, a.cos * r⟩ : V3)
+      grid (rows.size - 1) 20 pos (fun i _ => (white, Mat.mk 16 arm 1 rows[i]!.2.2.2, 0.0)) false
+      for k in (if style == 0 then [0.22,0.32] else if style == 3 then [0.61] else []) do beam (sleeve k) (sleeve (k+0.056)) 0.073 12 accent (part 11 arm)
       ball (sleeve 0.83) ⟨0.071,0.047,0.071⟩ 6 dark (part 11 arm)
       let wrist := fun (t : Float) => (⟨side * sh * (0.262 + 0.04 * t),1.14 - 0.24 * t,0.02 * t⟩ : V3)
       beam (wrist 0.72) (wrist 0.95) 0.043 12 dark (part 11 lower)
@@ -240,19 +367,30 @@ def wardrobe (style : Nat) : BaseIO Unit := do
         let z := 0.028 + 0.018 * i.toFloat
         beam ⟨x - 0.034,0.101,z⟩ ⟨x + 0.034,0.101,z + 0.008⟩ 0.004 5 accent (part 11 foot)
 
-/-- Surface nets over a grid with cells of size `s`. `work` is scratch memory. -/
-def build (style : Nat) (work : UInt32) : BaseIO Unit := do
+/-- Fit the lattice around the head above the shoulders. Carry the same
+coordinate map through both sampling and vertex reconstruction so the neck
+stays seamless. 62 × 188 × 32 samples of 8 bytes fit in Load’s 3 MB scratch. -/
+def build (style : Nat) (work : UInt32) (distant : Bool) : BaseIO Unit := do
   let ps := prims style
-  let s := 0.0122
-  let nx : UInt32 := 62; let ny : UInt32 := 158; let nz : UInt32 := 32
-  let o : V3 := ⟨-0.372, -0.022, -0.205⟩
+  -- Distant pedestrians keep the same silhouette, pose and palette on a
+  -- uniform 34 mm grid. Their accessories are subpixel at this distance.
+  let nx : UInt32 := if distant then 24 else 62
+  let ny : UInt32 := if distant then 57 else 188
+  let nz : UInt32 := if distant then 14 else 32
+  let height := fun (y : Float) => if distant then -0.034 + y * 0.034 else -0.022 + 0.0122 * fmin y 124 + 0.0055 * fmax 0 (y - 124)
+  let xpos := fun (x t : Float) => if distant then (x - 11.5) * 0.034 else (x - 30.5) * (0.0122 - 0.0077 * t)
+  let zpos := fun (z t : Float) =>
+    let front := -0.201 + 0.0128 * fmin z 18 + 0.0076 * fmax 0 (z - 18)
+    if distant then -0.22 + 0.034 * z else (-0.205 + z * 0.0122) * (1 - t) + t * front
   let at' := fun (x y z : UInt32) => work + (x + nx * (y + ny * z)) * 8
   -- sample the field; a coarse test skips cells far from the body
   for z in [0:nz.toNat] do for y in [0:ny.toNat] do
-    let py := o.y + y.toFloat * s
+    let py := height y.toFloat
+    let t := smoothF 1.49 1.56 py
+    let pz := zpos z.toFloat t
     let near := ps.filter fun q => fmin q.a.y q.b.y - 0.2 < py && py < fmax q.a.y q.b.y + 0.2
     for x in [0:nx.toNat] do
-      storeF32 (at' x.toUInt32 y.toUInt32 z.toUInt32) (sdf near ⟨o.x + x.toFloat * s, py, o.z + z.toFloat * s⟩)
+      storeF32 (at' x.toUInt32 y.toUInt32 z.toUInt32) (sdf near ⟨xpos x.toFloat t, py, pz⟩)
       store32 (at' x.toUInt32 y.toUInt32 z.toUInt32 + 4) 0xFFFFFFFF
   -- one vertex in each cell that the surface crosses
   for z in [0:nz.toNat - 1] do for y in [0:ny.toNat - 1] do for x in [0:nx.toNat - 1] do
@@ -274,9 +412,11 @@ def build (style : Nat) (work : UInt32) : BaseIO Unit := do
       let r := ed a c 0 0 0 0 1 0 r; let r := ed b d 1 0 0 0 1 0 r; let r := ed e g 0 0 1 0 1 0 r; let r := ed f h 1 0 1 0 1 0 r
       let r := ed a e 0 0 0 0 0 1 r; let r := ed b f 1 0 0 0 0 1 r; let r := ed c g 0 1 0 0 0 1 r; let r := ed d h 1 1 0 0 0 1 r
       let q := r.1; let m := 1.0 / r.2
-      let p : V3 := ⟨o.x + (x.toFloat + q.x * m) * s, o.y + (y.toFloat + q.y * m) * s, o.z + (z.toFloat + q.z * m) * s⟩
+      let py := height (y.toFloat + q.y * m)
+      let t := smoothF 1.49 1.56 py
+      let p : V3 := ⟨xpos (x.toFloat + q.x * m) t, py, zpos (z.toFloat + q.z * m) t⟩
       let near := ps.filter fun q => fmin q.a.y q.b.y - 0.2 < p.y && p.y < fmax q.a.y q.b.y + 0.2
-      let ep := 0.004
+      let ep := 0.004 - 0.002 * t
       let n := (⟨sdf near ⟨p.x + ep, p.y, p.z⟩ - sdf near ⟨p.x - ep, p.y, p.z⟩, sdf near ⟨p.x, p.y + ep, p.z⟩ - sdf near ⟨p.x, p.y - ep, p.z⟩, sdf near ⟨p.x, p.y, p.z + ep⟩ - sdf near ⟨p.x, p.y, p.z - ep⟩⟩ : V3).norm
       -- nearest part gives region and bone, the nearest part on another bone gives the blend
       let (d1, i1) := near.foldl (init := (10.0, near[0]!)) fun acc q => let d := capD p q; if d < acc.1 then (d, q) else acc
@@ -297,5 +437,5 @@ def build (style : Nat) (work : UInt32) : BaseIO Unit := do
     if a != ((← loadF32 (at' (x + 1) y z)) < 0.0) then q (← id 0 0 0) (← id 0 1 0) (← id 0 1 1) (← id 0 0 1) a
     if a != ((← loadF32 (at' x (y + 1) z)) < 0.0) then q (← id 0 0 0) (← id 0 0 1) (← id 1 0 1) (← id 1 0 0) a
     if a != ((← loadF32 (at' x y (z + 1))) < 0.0) then q (← id 0 0 0) (← id 1 0 0) (← id 1 1 0) (← id 0 1 0) a
-  wardrobe style
+  if !distant then wardrobe style
 end Human

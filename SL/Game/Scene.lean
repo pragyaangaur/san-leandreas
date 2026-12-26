@@ -140,10 +140,27 @@ def build (dt : Float) : G Unit := do
   let night := smoothF 0.10 (-0.06) sun.y
   spots w st night
   ferris w st night dt
+  -- A soft key and cool edge light follow the focus point of dialogue shots.
+  if w.scene && w.v.focus > 0.0 then
+    let subject := w.ceye - w.v.focus • w.v.back
+    let key := subject + (1.05 : Float) • w.v.back - (0.72 : Float) • w.v.right + ⟨0,0.65,0⟩
+    let rim := subject - (0.65 : Float) • w.v.back + (0.92 : Float) • w.v.right + ⟨0,0.52,0⟩
+    R.lamp st key 3.2 ⟨0.88,0.76,0.68⟩ V3.zero (-1)
+    R.lamp st rim 2.5 ⟨0.36,0.91,1.34⟩ V3.zero (-1)
+  -- Advertising light spills over the pavement, with distance fade at the edge of the block.
+  if night > 0.001 || w.rain > 0.1 then
+    for (p, c) in w.l.plan.signs do
+      let d := p.dist w.ceye
+      if d < 105 then
+        let colour : V3 := ⟨(c &&& 255).toFloat / 255, ((c >>> 8) &&& 255).toFloat / 255, ((c >>> 16) &&& 255).toFloat / 255⟩
+        let intensity := 44.0 * fmax night (w.rain * 0.4) * smoothF 105 74 d
+        R.lamp st p 16 (intensity • colour) V3.zero (-1)
   for c in w.cars do car w st c dt night
   let eye := w.ceye
   for p in w.peds do
-    if p.act != .sit && (p.p - eye).len < 150.0 then Person.draw st p (Quat.yaw p.yaw) dt w.time
+    let d := (p.p - eye).len
+    if p.act != .sit && d < 150.0 then
+      Person.draw st p (Quat.yaw p.yaw) dt w.time (d > 29.0 && w.v.fov > 0.65)
   if w.inCar == 0 && !(w.gun == 7 && w.zoom < 0.4) then
     let behind := (w.ceye - w.me.p - ⟨0, 1.5, 0⟩).len
     let speaking := w.scene && (match w.lines[0]? with | some (q, _) => q == 0 | none => false)

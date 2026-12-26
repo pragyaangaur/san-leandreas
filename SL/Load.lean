@@ -75,8 +75,9 @@ def step (l : Loaded) (i : Nat) : BaseIO (Loaded × Bool) := do
   if i ≤ 17 then
     GL.progress "Shaping people" (0.36 + 0.015 * (i - 10).toFloat)
     let work ← if l.pixels == 0 then Root.rawAlloc 3000000 else pure l.pixels
-    let m ← single (Human.build (i - 10) work)
-    return ({ l with pixels := work, gfx := { l.gfx with peds := l.gfx.peds.push m } }, true)
+    let m ← single (Human.build (i - 10) work false)
+    let far ← single (Human.build (i - 10) work true)
+    return ({ l with pixels := work, gfx := { l.gfx with peds := (l.gfx.peds.push m).push far } }, true)
   if i ≤ 21 then
     GL.progress "Drawing up the city" (0.5 + 0.04 * (i - 18).toFloat)
     let ((), plan) ← (City.plan l.gfx.fontAdv (i - 18)).run l.plan

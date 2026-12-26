@@ -123,7 +123,7 @@ def pose (p : Ped) (time : Float) : Array Quat × Quat × Float := Id.run do
   return (#[hips, chest, head, la, le, ra, re, ll, lk, lf, rl, rk, rf], root, y)
 
 /-- Write the bones of a person and add the instance. `up` tilts the body with a vehicle. -/
-def draw (s : R.Stage) (p : Ped) (base : Quat) (dt time : Float) : BaseIO Unit := do
+def draw (s : R.Stage) (p : Ped) (base : Quat) (dt time : Float) (distant := false) : BaseIO Unit := do
   let row ← load32 s.bones
   if row ≥ 128 then return
   store32 s.bones (row + 1)
@@ -146,7 +146,7 @@ def draw (s : R.Stage) (p : Ped) (base : Quat) (dt time : Float) : BaseIO Unit :
   -- carries the speech envelope, blink offset and costume number.
   let phase := p.id.toFloat * 0.871
   let jaw := p.talk * sat (0.34 + 0.31 * (time * 24.0 + phase).sin + 0.31 * (time * 37.0).sin)
-  R.add s (R.pedL + p.style.toUInt32) ⟨jaw, phase, p.style.toFloat⟩ V3.zero V3.zero p.p V3.zero p.skin.toFloat top p.leg.toFloat p.hair.toFloat row.toFloat d.x d.y d.z
+  R.add s (R.pedL + 2 * p.style.toUInt32 + (if distant then 1 else 0)) ⟨jaw, phase, p.style.toFloat⟩ V3.zero V3.zero p.p V3.zero p.skin.toFloat top p.leg.toFloat p.hair.toFloat row.toFloat d.x d.y d.z
   if p.gun > 0 && p.act != .hands && p.act != .phone && p.act != .sit && p.act != .down && p.act != .cower && !p.swim then
     let r := rots[6]!
     let hand := poss[6]! + r.rot (⟨-0.312, 0.835, 0.045⟩ - Human.joints[6]!)

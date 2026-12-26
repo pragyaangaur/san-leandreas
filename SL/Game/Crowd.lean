@@ -358,12 +358,23 @@ def spawnTraffic : G Unit := do
 def spawnPed : G Unit := do
   let s ← get
   let me := s.me.p
-  let i ← randN (nx - 1); let j ← randN (nz - 1); let c ← randN 4
+  -- Sample a block near the player. Keep the normal visibility and
+  -- distance checks so nobody materialises on the pavement in front.
+  let nearby := fun (roads : Array Float) (coord : Float) => do
+    let x := coord + ((← rand) - 0.5) * 284.0
+    let mut k := 0
+    for i in [1:roads.size - 1] do
+      if roads[i]! ≤ x then k := i
+    pure k
+  let i ← nearby xs me.x
+  let j ← nearby zs me.z
+  let c ← randN 4
   let a := corner i j c 0.8; let b := corner i j ((c + 1) % 4) 0.8
   let r ← rand
   let p := a.lerp b r
   let d := p.distF me
   if d < 24.0 || d > 130.0 || (d < 90.0 && !farFromView s p) then return
+  if s.peds.any (fun q => q.p.distF p < 1.35) then return
   let id ← freshId
   let ped := Person.make s.seed id p (yawOf (b - a))
   set { ← get with peds := (← get).peds.push { ped with bi := i, bj := j, bc := if id % 2 == 0 then (c + 1) % 4 else c } }
@@ -410,7 +421,9 @@ def populate : G Unit := do
   if nT < want then for _ in [0:4] do spawnTraffic
   if nP < 20 then spawnParked
   let city := inCity me.x me.z || me.z > 600.0 && me.z < 700.0
-  if city && peds.size < (34.0 * busy).toUInt32.toNat then for _ in [0:5] do spawnPed
+  let capacity := (34.0 * busy).toUInt32.toNat
+  if city && peds.size < capacity then
+    for _ in [0:min 5 (capacity - peds.size)] do spawnPed
 
 /-! ## Police -/
 

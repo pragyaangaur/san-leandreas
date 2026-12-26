@@ -32,6 +32,8 @@ def nch : Nat := 21
 structure Plan where
   geo : Array (Array (BaseIO Unit)) := Array.replicate (21 * 21) #[]
   spots : Array Spot := #[]
+  towers : Array (V3 × Float) := #[]
+  signs : Array (V3 × UInt32) := #[]
   parked : Array (V3 × Float) := #[]
   /-- building rectangles for the paper map -/
   marks : Array (V3 × V3 × UInt32) := #[]
@@ -189,8 +191,79 @@ def midrise (adv : UInt32) (x0 z0 x1 z1 h : Float) (sd : UInt32) (style col : UI
           text adv str ⟨sx + side * 0.2, y, sz + side * w * 0.5⟩ ⟨0,0,-side⟩ V3.up ht 1 c Mat.glyph
       box (x0 + 1.0) (y1 + 1.0) (z1 + 0.5) 0.12 (h - 3.0) 0.5 0 c (Mat.glow 30 40) c (Mat.glow 30 40) 1
 
+/-- Portrait displays mounted on the street-facing side of a tower. The supporting
+rails and text live in the city mesh, the panel artwork runs in the material. -/
+def marquee (adv : UInt32) (cx cz hx hz h : Float) (normal : V3) (sd : UInt32) : P Unit := do
+  let id := rndI sd 213 5
+  let colour := #[rgb 250 50 105, rgb 31 191 255, rgb 255 150 41, rgb 153 85 255, rgb 20 241 195][id.toNat]!
+  let brand := #["SORRY FM", "AXIOM", "TACTIC", "OMEGA", "LEAN"][id.toNat]!
+  let line := #["104.0   /   ON AIR", "CITY  TRANSIT", "TACOS  24H", "AFTER  DARK", "BUILD   TOMORROW"][id.toNat]!
+  let r := V3.up.cross normal
+  let w := fmin 13.0 (0.96 * (if normal.x == 0 then hx else hz))
+  let ht := fmin (h * 0.40) (w * 1.68)
+  let dep := if normal.x == 0 then hz else hx
+  let o := (⟨cx, B0 + 7.1, cz⟩ : V3) + (dep + 0.63) * normal
+  let pos := fun (u v d : Float) => o + u * r + v * V3.up + d * normal
+  let yaw := Float.atan2 normal.x normal.z
+  let light := pos 0 (-3.2) 4.0
+  modify fun s => { s with signs := s.signs.push (light, colour) }
+  geo cx cz do
+    let panel := fun (u v d width height depth : Float) (c mat : UInt32) => do
+      let a := pos u v d
+      box a.x a.y a.z (width * 0.5) height depth yaw c mat c mat 3
+    let grey := rgb 43 50 65
+    let steel := Mat.plain 90 92
+    panel 0 (-0.31) (-0.42) (w + 0.6) (ht + 0.62) 0.4 grey steel
+    for side in [-1.0,1.0] do
+      let x := side * (w * 0.5 + 0.32)
+      panel x (-0.54) (-0.2) 0.32 (ht + 1.1) 0.39 grey steel
+      panel x 0 0.21 0.10 ht 0.025 colour (Mat.glow 24 34)
+      for j in [0:4] do
+        let y := j.toFloat * ht / 3.0
+        panel (x * 0.83) y (-1.49) 0.21 0.28 1.58 grey steel
+    quadUV (pos (-w * 0.5) 0 0) (pos (w * 0.5) 0 0) (pos (w * 0.5) ht 0) (pos (-w * 0.5) ht 0) 0 0 1 1 colour (Mat.mk 29 id (sd &&& 255) 0)
+    let caption := fun (str : String) (v size : Float) (col : UInt32) => do
+      let tw ← textW adv str 1 1
+      let sc := fmin (size * ht) (0.87 * w / tw)
+      text adv str (pos (-0.5 * tw * sc) (v * ht) 0.038) r V3.up sc 1 col Mat.glyph
+    caption brand 0.19 0.158 (rgb 255 241 209)
+    caption line 0.077 0.054 colour
+    -- Double doors, backlit fascia and a two-sided blade sign at pavement level.
+    let ivory := rgb 235 236 216
+    let trim := rgb 102 116 132
+    let glow := Mat.glow 21 56
+    let wall := -0.63 - 0.07 * dep
+    let word := #[#["B","A","R"], #["H","U","B"], #["E","A","T"], #["I","N","N"], #["L","A","B"]][id.toNat]!
+    let name := #["STEREO", "METRO", "TACTIC", "HOTEL", "TYPE"][id.toNat]!
+    let wide := fmin 4.1 (w * 0.37)
+    panel 0 (-3.68) (wall + 0.95) (2*wide) 0.31 1.67 grey steel
+    panel 0 (-3.49) (wall + 2.64) (2*wide) 0.058 0.036 colour glow
+    panel 0 (-3.38) (wall + 0.14) (2 * wide - 0.18) 1.39 0.29 grey steel
+    let tw ← textW adv name 1 1
+    let sc := fmin 0.83 ((2 * wide - 0.52) / tw)
+    text adv name (pos (-0.5 * tw * sc) (-3.14) (wall + 0.46)) r V3.up sc 1 ivory Mat.glyph
+    for side in [-1.0,1.0] do
+      panel (side * 1.42) (-7.10) (wall + 0.018) 0.16 3.44 0.31 trim steel
+      panel (side * 1.42) (-6.65) (wall + 0.34) 0.049 2.57 0.018 colour glow
+      panel (side * 0.67) (-7.10) (wall + 0.07) 1.31 3.42 0.046 (rgb 37 55 76) (Mat.plain 27 176)
+      for y in [-6.56,-4.29] do panel (side * 0.67) y (wall + 0.13) 1.31 0.057 0.014 trim steel
+      panel (side * 0.21) (-6.4) (wall + 0.18) 0.044 1.1 0.034 ivory steel
+      panel (side * wide * 0.75) (-3.712) (wall + 1.26) 0.09 0.041 0.95 ivory glow
+      beam (pos (side * wide * 0.92) (-2.06) (wall - 0.43)) (pos (side * wide * 0.92) (-3.38) (wall + 2.34)) 0.038 5 trim steel
+    let u := wide + 0.24
+    panel u (-4.25) (wall + 1.31) 0.18 3.47 1.77 grey steel
+    panel u (-4.25) (wall + 3.09) 0.20 3.47 0.035 colour glow
+    for side in [-1.0,1.0] do
+      let right := (-side) * normal
+      for i in [0:3] do
+        let txt := word[i]!
+        let width ← textW adv txt 0.82 1
+        let anchor := pos (u + 0.107 * side) (-1.81 - i.toFloat * 1.02) (wall + 2.1)
+        text adv txt (anchor - (0.5 * width) * right) right V3.up 0.82 1 colour Mat.glyph
+
 /-- Downtown tower in tiers. The outline, number of tiers and crown vary with the seed. -/
 def tower (adv : UInt32) (cx cz hx hz h : Float) (sd : UInt32) : P Unit := do
+  modify fun s => { s with towers := s.towers.push (⟨cx,0,cz⟩, fmin hx hz) }
   let shape := rndI sd 1 4
   let style := #[(0 : UInt32), 7, 3, 0, 1, 7][(rndI sd 2 6).toNat]!
   let col := if style == 1 then pickC sd 3 concretes else pickC sd 3 #[rgb 120 124 130, rgb 196 192 184, rgb 74 78 86, rgb 168 150 128]
@@ -362,7 +435,19 @@ def block (adv : UInt32) (i j : Nat) : P Unit := do
       let hx := fmin ((r - p) * 0.5 - 3.0) 24.0; let hz := fmin ((t - q) * 0.5 - 3.0) 24.0
       let ht := (28.0 + 52.0 * rnd e 1 + 165.0 * near * near * (0.35 + 0.65 * rnd e 2)) * (if one then 1.18 else 0.85)
       if ht < 38.0 then midrise adv (p + 2.0) (q + 2.0) (r - 2.0) (t - 2.0) (ht * 0.7) e 3 (pickC e 3 concretes)
-      else tower adv ((p + r) * 0.5) ((q + t) * 0.5) hx hz ht e
+      else
+        let x := (p + r) * 0.5; let z := (q + t) * 0.5
+        tower adv x z hx hz ht e
+        let alongX := fmin (p - a0) (a1 - r) < 1.0
+        let alongZ := fmin (q - b0) (b1 - t) < 1.0
+        let radius := fmin hx hz
+        let round := rndI e 1 4 == 2
+        let rx := if round then radius else hx
+        let rz := if round then radius else hz
+        if alongX && rnd e 53 < 0.67 then
+          marquee adv x z rx rz ht ⟨if x < cx then -1 else 1,0,0⟩ (e + 35)
+        if alongZ && rnd e 52 < 0.66 then
+          marquee adv x z rx rz ht ⟨0,0,if z < cz then -1 else 1⟩ (e + 81)
     for k in [0:6] do
       let u := (k.toFloat + 0.5) / 6.0
       if k % 2 == 0 then
@@ -485,7 +570,7 @@ def parkArea : P Unit := do
     -- Twin avenues, with gaps at the park entrances and ground cover at the trunks.
     for x in [x0 + 6.8, x1 - 6.8] do
       for k in [0:8] do
-        let z := z0 + 6.0 + 13.4 * k.toFloat + (if k == 1 then 3.8 else 0.0)
+        let z := z0 + 6.0 + 13.4 * k.toFloat + (if k == 1 then 7.6 else 0.0)
         let seed := sd + k.toUInt32
         spot Props.palm x B0 z (rndR seed 120 0 6.28) (rndR seed 121 1.13 1.88)
         for l in [0:3] do
@@ -897,11 +982,76 @@ def terrainMesh : P Unit := do
           tri a c (a + 1)
           tri (a + 1) c (c + 1)
 
+/-- Enclosed pedestrian links across downtown avenues. A link needs a tower
+on either side, and its roof is solid for aircraft and rooftop landings. -/
+def skywalk (a b : V3) (sd : UInt32) : P Unit := do
+  let centre := (0.5 : Float) * (a + b)
+  let len := (a - b).len
+  let along := (b - a).norm
+  let normal := along.cross V3.up
+  let yaw := Float.atan2 normal.x normal.z
+  let y := a.y
+  let steel := rgb 46 55 73
+  let edge := rgb 159 174 182
+  let metal := Mat.plain 94 116
+  let accent := pickC sd 102 neon
+  solid centre.x centre.z (len * 0.5) 2.45 y (y + 4.8) yaw
+  geo centre.x centre.z do
+    let slab := fun (h ht w : Float) (col mat : UInt32) =>
+      box centre.x (y + h) centre.z (len * 0.5) ht w yaw col mat col mat 3
+    slab 0 0.74 2.45 steel metal
+    slab 0.74 3.56 2.03 (rgb 57 78 92) (Mat.facade 0 sd)
+    slab 4.3 0.5 2.45 steel metal
+    slab 0.53 0.11 2.51 accent (Mat.glow 22 48)
+    slab 4.32 0.10 2.51 accent (Mat.glow 22 48)
+    let n := (len / 3.2).ceil.toUInt32.toNat
+    let step := len / n.toFloat
+    let pos := fun (u v z : Float) => a + (u * step) * along + v * V3.up + z * normal
+    for i in [0:n] do
+      let k := i.toFloat
+      for side in [-2.28,2.28] do
+        let h := if i % 2 == 0 then 0.63 else 4.36
+        beam (pos k h side) (pos (k+1) (4.99 - h) side) 0.14 6 edge metal
+        beam (pos k 0.7 side) (pos k 4.34 side) 0.075 6 steel metal
+      beam (pos k 0 (-2.45)) (pos k 0 2.45) 0.092 6 edge metal
+      if i % 2 == 0 then
+        beam (pos (k+0.4) (-0.026) (-1.65)) (pos (k+0.4) (-0.026) 1.65) 0.06 5 (rgb 228 243 255) (Mat.glow 24 18)
+    -- Strung conduits droop below the truss.
+    for j in [0:3] do
+      let offset := 1.7 + j.toFloat * 0.24
+      let point := fun (i : Nat) =>
+        let u := i.toFloat / 16.0
+        pos (u * n.toFloat) (-u * (1.0 - u) * (6.0 + j.toFloat * 1.75)) offset
+      for i in [0:16] do beam (point i) (point (i+1)) 0.044 5 steel metal
+
+def skywalks : P Unit := do
+  let towers := (← get).towers
+  for axis in [true,false] do
+    let rot := fun (p : V3) => if axis then p else (⟨p.z, p.y, p.x⟩ : V3)
+    let roads := if axis then xs else zs
+    for road in roads do
+      let mut last := -10000.0
+      for (p, r) in towers do
+        let a := rot p
+        if a.x < road && a.x > road - 51.0 && (a.z - last).abs > 104.0 then
+          for (q, s) in towers do
+            let b := rot q
+            if b.x > road && b.x < road + 51.0 && (a.z - b.z).abs < 8.0 && (a.z - last).abs > 104.0 then
+              let sd := ((a.z + 450.0) * 12.5 + road + 800.0).toUInt32
+              let covered := (← get).signs.any fun (p,_) =>
+                let l := rot p
+                (l.x - road).abs < 23.0 && (l.z - a.z).abs < 19.0
+              let y := G + (if covered then 30.6 else rndR sd 52 12.8 22.0)
+              let z := (a.z + b.z) * 0.5
+              if rnd sd 131 < 0.62 then
+                skywalk (rot ⟨a.x + r * 0.55, y, z⟩) (rot ⟨b.x - s * 0.55, y, z⟩) sd
+                last := a.z
+
 def plan (adv : UInt32) (part : Nat) : P Unit := do
   match part with
   | 0 => terrainMesh; streets
   | 1 => for j in [0:nz - 1] do for i in [0:nx - 1] do block adv i j
-  | 2 => parkArea; beach adv; harbour
+  | 2 => skywalks; parkArea; beach adv; harbour
   | _ =>
     ribbon hill 5.2 1 false
     ribbon sky 7.6 2 true
