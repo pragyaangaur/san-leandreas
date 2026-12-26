@@ -493,7 +493,7 @@ def onFoot (i : Input) (dt : Float) : G Unit := do
   let v := if lift then ⟨v.x, 2.8, v.z⟩ else v
   let aimA := approach p.aim (if (aim || s.cool > 0.0 && s.gun != 0 && s.gun != 5) && s.gun != 0 && !down then 1.0 else 0.0) (dt * 6.0)
   let yaw := if aim || p.punch > 0.0 then dampA p.yaw s.cyaw 16.0 dt else if spd > 0.4 && !down then dampA p.yaw (yawOf v) 11.0 dt else p.yaw
-  let ph := p.ph + dt * (if spd > 0.2 then 2.6 + 1.75 * spd else 0.0)
+  let ph := Person.advance p spd dt
   if onG && spd > 1.0 && (ph / pi).floor != (p.ph / pi).floor then sound 6 (0.12 + spd * 0.03)
   let cr ← i.key 88
   p := { p with p := q, v, spd, yaw, ph, ground := onG || p.p.y < gy + 0.3, swim, aim := aimA, walkT := s.cpitch, punch := if p.punch > 1.0 then 0.0 else if p.punch > 0.0 then p.punch + dt * 3.0 else 0.0,

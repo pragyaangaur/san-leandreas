@@ -553,7 +553,7 @@ def draw : G Unit := do
   if let some (w, p, yaw, talks) := who then
     if p.dist eye < 120.0 then
       let y ← floorY p.x p.z (p.y + 2.5)
-      Person.draw st { people[w]!.ped with p := ⟨p.x, y, p.z⟩, yaw, act := .idle, talk := if talks then 1.0 else 0.0 } (Quat.yaw yaw) 0 t
+      Person.draw st (← Person.performance { people[w]!.ped with p := ⟨p.x, y, p.z⟩, yaw, act := .idle } s talks) (Quat.yaw yaw) 0 t
   -- arrows along the way for drivers
   if s.route.size > 1 && s.inCar != 0 && !s.scene then
     let mut left := 9.0 - fractF (t * 0.55) * 9.0
@@ -618,7 +618,7 @@ def film : G Unit := do
     else
       let (sp, li) := if speaker == 0 then (a, b) else (b, a)
       let d := (sp - li).flat.norm
-      (up1 li 1.645 - (0.50 - push : Float) • d + (0.50 : Float) • side, up1 sp 1.555, 0.405)
+      (up1 li 1.645 - (0.50 - push : Float) • d + (0.76 : Float) • side, up1 sp 1.576 + (0.064 : Float) • side, 0.371)
   -- keep walls out of the picture
   let e := eye - look
   let t ← Map.rayBoxes look e.norm (e.len + 0.2)

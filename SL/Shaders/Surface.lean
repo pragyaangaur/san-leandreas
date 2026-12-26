@@ -86,7 +86,22 @@ def place (k : Kind) : Sh (E .v3 × E .v3 × E .v3) := do
     let row ← v iPar.x
     let q ← v <| v3w aPos 1
     let jaw ← v <| smooth 1.617 1.59 aPos.y * smooth 1.535 1.575 aPos.y * smooth 0.0 0.07 aPos.z
-    q.y -≔ 0.012 * iR0.x * jaw
+    let mouth ← v <| smooth 0.036 0.009 (abs aPos.x) * smooth 0.022 0.006 (abs (aPos.y - 1.611)) * smooth 0.04 0.079 aPos.z
+    q.y -≔ 0.011 * iR0.x * jaw
+    q.x -≔ 0.21 * aPos.x * mouth * iR0.y
+    q.z +≔ 0.005 * mouth * iR0.y - 0.003 * jaw * iR0.x
+    let smile ← v (smooth 0.019 0.0 (length (vec2 (abs aPos.x - 0.024) (aPos.y - 1.612))) * smooth 0.032 0.068 aPos.z)
+    q.y +≔ smile * (0.003 * iR1.y + 0.001 * iR2.y)
+    -- Curl the fingertips into the palms. The little finger closes
+    -- more than the index finger. Keep the wrist and the thumb anchored.
+    let finger ← v (smooth 0.839 0.759 aPos.y * smooth 0.209 0.246 (abs aPos.x) * smooth 0.71 0.751 aPos.y)
+    let side ← v (sel (aPos.x >. 0) (1 : E .f) (-1))
+    let curl ← v (finger * (0.95 - 5.0 * aPos.z) * sel (aPos.x >. 0) iR0.z iR1.z)
+    q.x -≔ side * 0.051 * curl
+    q.y +≔ 0.064 * curl * curl
+    -- Let the tips of the loose locks trail the head.
+    let ends ← v (smooth 1.711 1.575 aPos.y * smooth 1.52 1.59 aPos.y * (1 - step 0.5 (abs (aMat.x - 14.0))))
+    q.x +≔ ends * (0.004 * sin (time * 3.7 + 31.0 * aPos.y + iR1.x) + 0.004 * iR1.y)
     let nq ← v <| v3w aNrm.xyz 0
     let wt ← v <| aMat.w / 255.0
     let w ← v <| mix (bonePt row aMat.y q) (bonePt row aMat.z q) wt
@@ -103,7 +118,9 @@ def surfVS (k : Kind) : Sh Unit := do
   if k != .static then
     fOut .v4 "vICol" ≔ iCol
     fOut .v4 "vIPar" ≔ iPar
-  if k == .ped then fOut .v3 "vAct" ≔ vec3 iR0.x iR1.x iR2.x
+  if k == .ped then
+    fOut .v3 "vExpression" ≔ vec3 iR0.y iR1.y iR2.y
+    fOut .v3 "vAct" ≔ vec3 iR0.x iR1.x iR2.x
   if k == .inst || k == .ped then vOut .v3 "vLoc" ≔ aPos
   let c ← v <| uVP * v3w w 1
   glPosition ≔ c
@@ -453,10 +470,11 @@ def display (s : Surf) : Sh Unit := do
   s.emi ≔ col * (1.13 + 0.56 * night) * raster
   s.rough ≔ (0.28 : E .f)
 
-set_option maxHeartbeats 500000 in
+set_option maxHeartbeats 800000 in
 def personMaterial (s : Surf) (V : E .v3) (dist : E .f) (n0 : E .v3) : Sh Unit := do
     -- iCol packs four colours: skin, top, bottom and hair or shoes
     let act := fIn .v3 "vAct"
+    let expr := fIn .v3 "vExpression"
     let r0 ← v vMat.x
     let bone ← v vMat.y
     let unpack (x : E .f) : E .v3 := vec3 (floor (x / 65536.0)) (floor (mod x 65536 / 256.0)) (mod x 256) / 255.0
@@ -510,7 +528,7 @@ def personMaterial (s : Surf) (V : E .v3) (dist : E .f) (n0 : E .v3) : Sh Unit :
     hr ≔ hr * hr
     -- skin: warmer where blood is close to the surface
     let warm ← v <| smooth 0.035 0.0 (length (vec2 (ax - 0.040) (L.y - 1.648))) * step 0.03 L.z + smooth 0.022 0.0 (length (L - vec3 0 1.646 0.10)) + 0.6 * smooth 0.80 0.76 L.y
-    let skinC ← v <| sk * (0.92 + 0.16 * noise3 (L * 38.0)) * mix (1 : E .v3) (vec3 1.10 0.80 0.76) (warm * 0.55)
+    let skinC ← v <| sk * (0.92 + 0.16 * noise3 (L * 38.0)) * mix (1 : E .v3) (vec3 1.10 0.80 0.76) (warm * 0.35)
     -- cloth: plain, striped, checked or with a print, chosen by the colours
     let cloth ← v tp
     iff (r0 <. 2.5 ||. is' 8) do
@@ -548,8 +566,9 @@ def personMaterial (s : Surf) (V : E .v3) (dist : E .f) (n0 : E .v3) : Sh Unit :
     let shoeC ← v <| mix (sel (id >. 0.5) (vec3 0.035 0.03 0.03) (vec3 0.42 0.42 0.44)) (vec3 0.62 0.61 0.58) (smooth 0.026 0.022 L.y)
     let gearC ← v <| vec3 0.016 0.019 0.030 * (0.8 + 0.4 * noise3 (L * 60.0))
     iff (gear >. 0.5 &&. (L.z >. 0.10 &&. (abs (L.y - 1.33) <. 0.018 &&. (L.x >. 0.035 &&. (L.x <. 0.075))))) do gearC ≔ vec3 0.75 0.62 0.25
-    let strand ← v <| noise3 (L * vec3 210 26 210)
-    let hairC ← v <| hr * (0.55 + 0.9 * strand)
+    let flow ← v (L.x + 0.009 * sin (L.y * 47.0 + L.z * 22.0) + 0.19 * L.z)
+    let strand ← v <| noise3 (vec3 (flow * 490.0) (L.y * 56.0) (L.z * 210.0))
+    let hairC ← v <| hr * (0.38 + 1.27 * strand)
     let sum ← v <| max (skin + hair + shoe + gear + pants + shirt) 0.001
     s.alb ≔ (skinC * skin + hairC * hair + shoeC * shoe + gearC * gear + leg * pants + cloth * shirt) / sum
     iff (vICol.y <. 0) do
@@ -563,19 +582,25 @@ def personMaterial (s : Surf) (V : E .v3) (dist : E .f) (n0 : E .v3) : Sh Unit :
     -- face: eyes with lids, brows, lips
     iff (skin >. 0.5 &&. (L.y >. 1.57 &&. (L.z >. 0.045))) do
       let e ← v <| vec2 (ax - 0.0315) (L.y - 1.6765)
-      let blink ← v <| smooth 0.019 0.004 (abs (fract (time * 0.275 + act.y) - 0.5))
-      let lid ← v <| (0.0061 - e.x * e.x * 22.0 + e.x * 0.058) * (1.0 - blink)
+      let blink ← v <| smooth 0.019 0.004 (abs (fract (time * 0.275 + act.y + 0.036 * sin (time * 2.6 + act.y)) - 0.5))
+      let lid ← v <| (0.00495 - e.x * e.x * 18.7 + e.x * 0.035 + expr.y * 0.00075) * (1.0 - blink)
       let eye ← v <| smooth 0.0009 (-0.0009) (abs e.y - lid) * smooth 0.0160 0.0145 (abs e.x)
       -- Tiny gaze shifts between the listener's eyes, with a longer hold.
       let glance ← v (smooth 0.21 0.42 (sin (time * 2.2 + act.y)) - 0.5)
-      let ir ← v <| length (e - vec2 (-0.0014 + 0.002 * glance * (sel (L.x >. 0) (1 : E .f) (-1))) 0.0006)
+      let gaze ← v (vec2 (-0.001 + 0.0035 * glance * (sel (L.x >. 0) (1 : E .f) (-1))) (0.00025 + expr.y * 0.00056))
+      let ir ← v <| length (e - gaze)
       let shadow ← v <| smooth 0.023 0 (length (e * vec2 0.67 1.0))
-      s.alb *≔ 1.0 - 0.51 * shadow - 0.15 * smooth 0.03 0.004 (length (e - vec2 0.018 0.008))
+      s.alb *≔ 1.0 - 0.36 * shadow - 0.15 * smooth 0.03 0.004 (length (e - vec2 0.018 0.008))
       let irisC ← v <| mix (vec3 0.10 0.05 0.02) (sel (id >. 0.6) (vec3 0.07 0.13 0.16) (vec3 0.09 0.11 0.04)) (step 0.45 id)
-      let ball ← v <| mix (vec3 0.41 0.385 0.355) irisC (smooth 0.0070 0.0064 ir)
+      -- Dark limbal ring, radial striations and shadow under the upper lid.
+      let fibre ← v (noise3 (vec3 ((e.x - gaze.x) / max ir 0.001 * 15.0) ((e.y - gaze.y) / max ir 0.001 * 15.0) id))
+      irisC *≔ (0.63 + 0.8 * fibre) * (1.0 - 0.79 * smooth 0.0049 0.0062 ir)
+      let white ← v (vec3 0.36 0.327 0.296 * (1.0 - 0.58 * smooth 0.005 0.015 (abs e.x)))
+      let ball ← v <| mix white irisC (smooth 0.0067 0.0061 ir)
+      ball *≔ 0.46 + 0.54 * smooth 0.0 0.004 (lid - e.y)
       ball ≔ mix ball (0.004 : E .v3) (smooth 0.0032 0.0026 ir)
       s.alb ≔ mix s.alb ball eye
-      let catchLight ← v (smooth 0.002 0.0004 (length (e - vec2 0.001 0.0019)))
+      let catchLight ← v (smooth 0.002 0.0004 (length (e - gaze - vec2 0.001 0.0019)))
       s.emi +≔ vec3 0.75 0.92 1 * (catchLight * eye * (1.0 - blink))
       s.rough ≔ mix s.rough 0.12 eye
       let lash ← v <| smooth 0.0016 0.0004 (abs (e.y - lid)) * smooth 0.0185 0.0150 (abs e.x)
@@ -584,26 +609,37 @@ def personMaterial (s : Surf) (V : E .v3) (dist : E .f) (n0 : E .v3) : Sh Unit :
       s.alb *≔ 1.0 - 0.30 * sh
       let lower ← v (smooth 0.0016 0.0001 (abs (e.y + lid + 0.0013)) * smooth 0.015 0.01 (abs e.x))
       s.alb *≔ 1.0 - 0.29 * lower
-      let lift ← v (0.004 * act.x * smooth 0.046 0.012 ax + 0.001 * sin (time * 1.9 + act.y))
+      let lift ← v (0.005 * expr.y * smooth 0.053 0.012 ax * (1.0 + 8.0 * L.x) + 0.001 * sin (time * 1.9 + act.y))
       let by' ← v <| L.y - 1.6985 - lift + 9.0 * (ax - 0.036) * (ax - 0.036) - 0.05 * (ax - 0.03)
-      let brow ← v <| smooth (0.0042 - 0.0016 * fem) 0.0014 (abs by') * band 0.013 0.051 ax * (0.65 + 0.5 * hn)
+      let brow ← v <| smooth (0.0042 - 0.0016 * fem) 0.0014 (abs by') * band 0.013 0.051 ax * (0.54 + 0.75 * noise3 (L * vec3 880 260 400))
       s.alb ≔ mix s.alb (hr * 0.7) (sat brow * 0.9)
-      let lp ← v <| L.y - 1.6105 - (0.0017 + 0.0022 * act.x) * smooth 0.011 0.021 ax
-      let w ← v <| 0.0255 - 0.0008 * fem
-      let up' ← v <| 0.0062 * (1.0 - (ax / w) * (ax / w)) + 0.0012 * smooth 0.0 0.008 ax
+      let lp ← v <| L.y - 1.6105 - (0.0007 + 0.0011 * expr.y) * smooth 0.011 0.021 ax
+      let w ← v <| 0.0265 - 0.0021 * expr.x
+      let up' ← v <| 0.0062 * (1.0 - (ax / w) * (ax / w)) + 0.0018 * smooth 0.008 0.0 (abs (ax - 0.007))
       let lips ← v <| smooth 0.0010 (-0.0010) (max (lp - up') (-lp - 0.0080 * (1.0 - (ax / w) * (ax / w))))  * smooth w (w - 0.002) ax
       s.alb ≔ mix s.alb (sk * mix (vec3 0.80 0.56 0.54) (vec3 0.95 0.36 0.38) fem) lips
-      s.rough ≔ mix s.rough 0.34 lips
+      let wet ← v (smooth 0.004 0.0 (abs (lp + 0.0045)) * lips)
+      s.rough ≔ mix s.rough (0.44 - 0.19 * wet) lips
+      s.alb *≔ 1.0 - 0.28 * lips * smooth 0.0 0.002 lp + wet * 0.16
       s.alb *≔ 1.0 - 0.65 * smooth 0.0013 0.0002 (abs lp) * smooth w (w - 0.004) ax
-      s.alb *≔ 1.0 - 0.6 * smooth 0.0050 0.0030 (length (vec2 (ax - 0.0085) (L.y - 1.6345)))
-      let aperture ← v ((0.0011 + 0.0052 * act.x) * smooth 0.019 0.003 ax)
+      s.alb *≔ 1.0 - 0.6 * smooth 0.0045 0.0015 (length (vec2 (ax - 0.0085) ((L.y - 1.6345) * 1.67)))
+      let aperture ← v ((0.0006 + 0.0046 * act.x) * smooth (0.021 - 0.007 * expr.x) 0.003 ax)
       s.alb ≔ mix s.alb (vec3 0.044 0.009 0.012) (smooth (aperture + 0.0005) aperture (abs lp) * lips)
       let teeth ← v (band 0.0006 0.0026 lp * smooth 0.017 0.008 ax * smooth 0.46 0.85 act.x)
       s.alb ≔ mix s.alb (vec3 0.45 0.39 0.33) teeth
       let cheek ← v (length (vec2 ((ax - 0.047) * 0.7) ((L.y - 1.644) * 1.15)))
       let pores ← v (noise3 (L * 530.0))
       let freckle ← v (smooth 0.78 0.90 pores * smooth 0.032 0.014 cheek)
-      s.alb *≔ vec3 1.04 0.96 0.94 * (1.0 - 0.33 * freckle)
+      s.alb *≔ vec3 1.015 0.99 0.98 * (1.0 - 0.33 * freckle)
+      -- Fine creases follow the lower lids and fan out at the corners.
+      let mature ← v (sat (1.0 - abs (act.z - 2.0)) + sat (1.0 - abs (act.z - 5.0)))
+      let crease ← v (abs (e.y + 0.011 - e.x * e.x * 13.0 + 0.00055 * pores))
+      let crow ← v (abs (abs (e.y - 0.001) - (e.x - 0.015) * 0.38))
+      let lines ← v (smooth 0.0014 0.0 crease * smooth 0.021 0.012 (abs e.x) + smooth 0.001 0.0 crow * band 0.016 0.033 e.x)
+      s.alb *≔ 1.0 - (0.12 + mature * 0.34) * lines
+      -- A warmer transmitted edge avoids a plastic highlight on skin.
+      s.rough ≔ mix s.rough (0.53 + 0.08 * pores) ((1 - eye) * (1 - lips))
+      s.emi +≔ sk * vec3 0.105 0.039 0.029 * (1.0 - sat (dot n0 V)) * fine
       -- a shadow of stubble on some men
       s.alb *≔ 1.0 - (1.0 - fem) * step 0.5 id * 0.26 * smooth 1.632 1.618 L.y * (1.0 - lips)
     -- Temple fade, beard grain, lower lids and make-up in head space.
@@ -618,7 +654,7 @@ def personMaterial (s : Surf) (V : E .v3) (dist : E .f) (n0 : E .v3) : Sh Unit :
       let liner ← v (smooth 0.003 0.0003 (abs (L.y - 1.679 - (ax - 0.042) * 0.44)) * band 0.041 0.057 ax * step 0.03 L.z)
       s.alb ≔ mix s.alb (vec3 0.012 0.008 0.022) (liner * fem)
       let blush ← v (smooth 0.029 0.0 (length (vec2 (ax - 0.05) (L.y - 1.648))) * step 0.032 L.z)
-      s.alb *≔ mix (vec3 1 1 1) (vec3 1.14 0.81 0.78) (blush * fem)
+      s.alb *≔ mix (vec3 1 1 1) (vec3 1.06 0.93 0.92) (blush * fem)
       let eyeShade ← v (smooth 0.016 0.003 (length (vec2 ((ax - 0.033) * 0.73) (L.y - 1.689))) * step 0.036 L.z)
       s.alb *≔ mix (vec3 1 1 1) (vec3 0.58 0.39 0.56) (eyeShade * fem)
       s.alb *≔ 1.0 - 0.28 * smooth 1.54 1.559 L.y * smooth 1.606 1.553 L.y

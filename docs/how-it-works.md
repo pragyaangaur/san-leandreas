@@ -31,13 +31,17 @@ Downtown offices span four panes of glass. The shader intersects a view ray with
 
 ## People
 
-The generator samples a field of blended capsules and makes one vertex per cell where the field changes sign. The grid narrows above the shoulders so the eyes, cheekbones and jaw get finer cells. Each vertex follows up to two bones. Hair, jewellery, boots and jacket panels use the same bone transforms.
+The generator samples a field of blended capsules and makes one vertex per cell where the field changes sign. The grid narrows above the shoulders so the eyes, cheekbones and jaw get finer cells. On the detailed mesh, local height profiles shape the eye sockets, nose, lips and chin. Their slopes also change the surface normals so light follows the contours. Each vertex follows up to two bones. Hair, jewellery, boots and jacket panels use the same bone transforms.
 
 Each of the eight styles also has a coarse mesh sampled at 34 mm intervals. Both versions share the pose, colours and shadow passes. At a normal field of view the crowd switches to the simpler mesh beyond 29 metres. The player and story actors keep their detailed meshes.
 
-Dialogue shots use the camera focus distance for background blur and for positioning two lights. One lights the speaker's face and the other outlines their hair and shoulders. The jaw follows a synthetic speech envelope. A separate phase controls each actor's blink.
+Stride length changes with speed. Each ankle moves back during contact, then lifts and swings forward along a cubic curve. A two-link inverse kinematics solve converts ankle position to hip and knee rotations. The step phase also drives footstep sounds. The shoulders counter the rotation of the pelvis, and the torso leans into turns.
+
+Dialogue shots use the camera focus distance for background blur and for positioning two lights. One lights the speaker's face and the other outlines their hair and shoulders. The subtitle clock moves through the text, interpolating jaw opening and lip rounding between adjacent letters. This is a visual approximation for silent dialogue. The listener and speaker have different head and hand gestures, and each actor blinks independently.
 
 ## Vehicles
+
+Player steering uses a spring with faster centring when the key is released. With three or more wheels in contact, a turn also rotates the velocity around the road normal so the tyres can follow a tighter arc under power. Grip, speed and wheelbase limit the turn rate. Roll damping helps keep the car upright. The handbrake disengages both assists. To repeat the full-throttle intersection test, open a fresh local game with `?hold` and paste `scripts/corner.js` into the browser console after the title appears.
 
 A car is a rigid body with four rays for the suspension. Each wheel computes its load and slip, and the grip falls when the tyre slides. All four wheels read the same velocity, because the car would pull to one side if each wheel saw the push of the one before it. A gearbox with five speeds, turbo, damage and burst tyres are part of the same model. Loose objects collide with the world, with cars and with each other, and they go to sleep when they stop.
 

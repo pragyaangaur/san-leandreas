@@ -25,30 +25,97 @@ def hero : Ped := { style := 0, skin := rgb24 198 146 112, top := rgb24 226 112 
 @[inline] def ry (a : Float) : Quat := ⟨0, (a * 0.5).sin, 0, (a * 0.5).cos⟩
 @[inline] def rz (a : Float) : Quat := ⟨0, 0, (a * 0.5).sin, (a * 0.5).cos⟩
 
+/-- Phase is distance in strides. A footfall occurs at each multiple of π. -/
+def strideLength (p : Ped) (speed : Float) : Float :=
+  (0.65 + 0.25 * smoothF 0.65 2.8 speed + 0.68 * smoothF 2.8 7.5 speed)
+    * (1.0 - 0.31 * p.crouch)
+
+def advance (p : Ped) (speed dt : Float) : Float :=
+  let step := strideLength p speed
+  p.ph + (if speed > 0.15 then pi * speed * dt / step else 0)
+
+/-- Track the ground during stance. During swing use a Hermite curve with
+matching endpoint velocities, first folding the knee and then reaching forward.
+Return the ankle's reach, lift and foot pitch. -/
+def ankle (phase stride run : Float) : Float × Float × Float :=
+  let t := fractF (phase / (2*pi))
+  let stance := 0.52 - 0.24 * run
+  let swing := sat ((t - stance) / (1 - stance))
+  let u := swing * swing * (3 - 2*swing)
+  let wave := (pi * swing).sin
+  let reach := stride * (stance - 2*t + 2*u)
+  let lift := (0.092 + 0.295 * run) * wave * wave * (1.42 - 0.94 * swing)
+  let toe := smoothF (stance * 0.61) stance t * smoothF 0.75 0.16 swing
+  let pitch := (0.39 + 0.77*run) * toe - 0.19 * smoothF 0.55 0.92 swing * smoothF 1.0 0.9 swing
+  (reach, lift + (0.093 * pitch.sin), pitch)
+
+/-- Two-link solve with the lengths of the thigh and shin in Human.joints. -/
+def legAngles (z down : Float) : Float × Float :=
+  let d2 := clampF (down*down + z*z) 0.006 0.6718
+  let c := clampF ((d2 - 0.42*0.42 - 0.4*0.4) / (2*0.42*0.4)) (-1) 1
+  let s := (fmax 0 (1-c*c)).sqrt
+  let bend := Float.atan2 s c
+  (-(Float.atan2 z down) - Float.atan2 (0.4*s) (0.42 + 0.4*c), bend)
+
+
+/-- Jaw opening and lip rounding for a letter. Lines are silent, so use the
+subtitle clock to interpolate between mouth shapes, pausing on punctuation. -/
+def mouth (text : String) (i : Nat) : BaseIO (Float × Float) := do
+  if i ≥ text.length then return (0, 0)
+  let c := (← Root.strByte text i.toUInt32) ||| 32
+  if c == 111 || c == 117 || c == 119 then return (0.62, 1)
+  if c == 97 then return (0.96, 0)
+  if c == 101 || c == 105 then return (0.57, -0.38)
+  if c == 109 || c == 98 || c == 112 || c < 97 || c > 122 then return (0, 0)
+  return (0.22, 0.04)
+
+def performance (p : Ped) (w : World) (speaks : Bool) : BaseIO Ped := do
+  if !w.scene then return p
+  let some (_, text) := w.lines[0]? | return p
+  let t := w.lineT
+  let len := text.length.toFloat
+  let duration := lineTime text
+  let env := smoothF 0 0.33 t * smoothF duration (duration - 0.42) t
+  let accent := env * (0.45 + 0.55 * (t * 4.5 + p.style.toFloat * 1.7).sin)
+  if !speaks then return { p with expression := -0.33 * accent }
+  let x := sat ((t - 0.12) / (duration - 0.4)) * len
+  let i := x.toUInt32.toNat
+  let (a, b) ← mouth text i
+  let (c, d) ← mouth text (i+1)
+  let u := smoothF 0 1 (fractF x)
+  return { p with talk := env, expression := accent, jaw := env * (a + (c-a)*u), roundLip := env * (b + (d-b)*u) }
+
 /-- Local bone rotations, the turn of the whole body and the height of the hips above their place in the rest pose. -/
 def pose (p : Ped) (time : Float) : Array Quat × Quat × Float := Id.run do
   let sp := p.spd
-  let run := smoothF 2.2 5.0 sp
-  let k := sat (sp / 1.3)
+  let run := smoothF 2.6 6.4 sp
+  let k := smoothF 0.1 1.1 sp
   let s := p.ph.sin; let c := p.ph.cos
-  let amp := k * (0.46 + 0.42 * run)
-  let breath := (time * 1.7 + p.id.toFloat).sin * 0.012
-  let armA := amp * (0.8 + 0.3 * run)
-  let knee := fun (ph : Float) => k * (0.12 + (0.62 + 0.9 * run) * fmax 0.0 (-(ph + 0.55).sin * 0.5 + 0.35 + 0.35 * (ph + 2.2).cos))
-  let mut hips := rx (0.05 * run)
-  let mut chest := (rx (0.04 + 0.16 * run + breath)).mul (ry (-0.16 * amp * s))
-  let mut head := (rx (-0.02 - 0.12 * run)).mul (ry (0.1 * amp * s))
-  let mut la := (rx (armA * s + 0.066)).mul (rz 0.013)
-  let mut le := rx (-(0.18 + 1.25 * run * k))
-  let mut ra := (rx (-armA * s - 0.042)).mul (rz (-0.022))
-  let mut re := rx (-(0.18 + 1.25 * run * k))
-  let mut ll := rx (-amp * s - 0.10 * run)
-  let mut lk := rx (knee p.ph)
-  let mut lf := rx (0.18 * amp * c)
-  let mut rl := rx (amp * s - 0.10 * run)
-  let mut rk := rx (knee (p.ph + pi))
-  let mut rf := rx (-0.18 * amp * c)
-  let mut y := -0.02 * k + 0.035 * amp * (2.0 * p.ph).cos - 0.03 * run
+  let stride := strideLength p sp
+  let (lz, ly, lp) := ankle p.ph stride run
+  let (rz', ry', rp) := ankle (p.ph + pi) stride run
+  -- Lower the pelvis at contact so the supporting knee can yield.
+  let reach := fun (z lift : Float) => (fmax 0.1 (0.815*0.815 - z*z)).sqrt + lift
+  let bounce := 0.788 - 0.029 * run - (0.022 + 0.05 * run) * (2*p.ph - 0.46).cos
+  let mut y := k * (fmin bounce (fmin (reach lz ly) (reach rz' ry')) - 0.82)
+  let (lh, ln) := legAngles (k*lz) (0.82 + y - k*ly)
+  let (rh, rn) := legAngles (k*rz') (0.82 + y - k*ry')
+  let mut ll := rx lh; let mut lk := rx ln; let mut lf := rx (k*lp - lh - ln)
+  let mut rl := rx rh; let mut rk := rx rn; let mut rf := rx (k*rp - rh - rn)
+  let breath := (time * 1.7 + p.id.toFloat).sin * 0.014
+  let twist := k * (0.085 + 0.052 * run) * c
+  let bank := clampF (p.v.dot (dirY (p.yaw + pi*0.5)) * 0.052) (-0.27) 0.27
+  let roll := k * (0.038 - 0.021*run) * s
+  let mut hips := (ry (-twist)).mul (rz roll)
+  let mut chest := ((rx (0.035 + 0.23 * run + breath)).mul (ry (2.1*twist))).mul (rz (-1.55*roll - bank))
+  let mut head := ((rx (-0.02 - 0.17 * run - breath*0.6)).mul (ry (-twist + bank*0.55))).mul (rz (0.45*roll + bank*0.6))
+  let arm := k * (0.31 + 0.49 * run) * (p.ph - 0.26).cos
+  let elbow := 0.28 + 0.91 * run
+  let lead := k * (0.145 + run*0.18) * (p.ph + 0.35).cos
+  let mut la := (rx (arm + 0.09 + 0.13*run)).mul (rz 0.045)
+  let mut le := (rx (-elbow + lead)).mul (rz (-0.14 - 0.23*run))
+  let mut ra := (rx (-arm + 0.07 + 0.13*run)).mul (rz (-0.045))
+  let mut re := (rx (-elbow - lead)).mul (rz (0.14 + 0.23*run))
   let mut root := Quat.one
   if p.crouch > 0.0 then
     let q := p.crouch
@@ -67,17 +134,23 @@ def pose (p : Ped) (time : Float) : Array Quat × Quat × Float := Id.run do
       la := ((rx (up * a * 0.95)).mul (rz (-0.52 * a))); le := rx (-0.22 * a)
     chest := (ry (0.12 * a)).mul (rx 0.04)
   if p.act == .idle && p.aim < 0.1 && sp < 0.2 && p.crouch < 0.1 then
-    -- weight on one leg, and hands that move while the person speaks
-    let q := (time * 0.45 + p.id.toFloat).sin
-    hips := rz (0.035 * q)
-    chest := (rx (0.02 + breath)).mul (rz (-0.05 * q))
-    la := (rx 0.04).mul (rz 0.13); ra := (rx 0.02).mul (rz (-0.13)); le := rx (-0.28); re := rx (-0.24)
-    ll := rz (0.05 + 0.02 * q); rl := rz (-0.07 + 0.02 * q); lk := rx 0.06; rk := rx 0.03
-    if p.talk > 0.0 then
-      let a := (time * 3.1).sin; let b := (time * 2.3 + 1.0).sin
-      ra := (rx (-0.42 - 0.16 * a)).mul (rz (-0.20)); re := (rx (-1.35 - 0.30 * b)).mul (ry (-0.25 * a))
-      if p.id % 2 == 1 then la := (rx (-0.30 + 0.12 * b)).mul (rz 0.18); le := rx (-1.25 + 0.25 * a)
-      head := (rx (0.05 * b)).mul (ry (0.07 * a)); chest := (rx 0.05).mul (ry (0.06 * b))
+    -- Offset the shoulders against the loaded hip. An emphasis travels
+    -- from the chest through the elbow before the hand settles again.
+    let seed := p.id.toFloat + 2.11*p.style.toFloat
+    let q := (time * 0.91 + seed).sin
+    let a := (time * 2.83 + seed).sin
+    let b := (time * 3.77 + seed).cos
+    let g := p.talk * (0.54 + 0.34*a + 0.12*b)
+    let other := p.talk * (if p.style % 2 == 1 then 0.62 else 0.27) * (1 - 0.65*a)
+    let beat := p.expression
+    hips := rz (0.029 * q)
+    chest := ((rx (0.024 + breath + 0.05*g)).mul (rz (-0.054 * q))).mul (ry (0.045*q + 0.13*(g-other)))
+    head := ((rx (-0.046 - breath + 0.058*beat + 0.018*b)).mul (ry (-0.028*q - 0.087*(g-other) + 0.029*a))).mul (rz (0.055*q + 0.042*beat))
+    la := (rx (0.08 - 0.45*other + breath)).mul (rz (0.06 + 0.21*other))
+    ra := (rx (0.045 - 0.62*g - breath)).mul (rz (-0.072 - 0.29*g))
+    le := (rx (-0.31 - 1.12*other + 0.07*q)).mul (rz (-0.16 - 0.42*other))
+    re := ((rx (-0.29 - 1.21*g - 0.19*p.talk*b)).mul (rz (0.14 + 0.54*g))).mul (ry (-0.65*g))
+    ll := rz (0.05 - 0.027*q); rl := rz (-0.07 - 0.027*q); lk := rx 0.06; rk := rx 0.03
   match p.act with
   | .sit =>
     y := -0.42
@@ -129,12 +202,14 @@ def draw (s : R.Stage) (p : Ped) (base : Quat) (dt time : Float) (distant := fal
   store32 s.bones (row + 1)
   let (loc, root, dy) := pose p time
   let q0 := base.mul root
+  let sway := if p.act == .sit || !p.ground || p.swim || p.act == .down then 0.0
+    else 0.025 * p.ph.sin * smoothF 0 1 p.spd * smoothF 7 2 p.spd
   let mut rots : Array Quat := #[]
   let mut poss : Array V3 := #[]
   for k in [0:13] do
     let pa := Human.parents[k]!
     let j := Human.joints[k]!
-    let (r, t) := if k == 0 then (q0.mul loc[0]!, p.p + base.rot ⟨0, dy, 0⟩ + q0.rot j)
+    let (r, t) := if k == 0 then (q0.mul loc[0]!, p.p + base.rot ⟨sway, dy, 0⟩ + q0.rot j)
       else (rots[pa]!.mul loc[k]!, poss[pa]! + rots[pa]!.rot (j - Human.joints[pa]!))
     rots := rots.push r; poss := poss.push t
     let o := t - r.rot j
@@ -145,8 +220,11 @@ def draw (s : R.Stage) (p : Ped) (base : Quat) (dt time : Float) (distant := fal
   -- Skinned geometry uses the bone atlas instead of a model matrix. Its first column
   -- carries the speech envelope, blink offset and costume number.
   let phase := p.id.toFloat * 0.871
-  let jaw := p.talk * sat (0.34 + 0.31 * (time * 24.0 + phase).sin + 0.31 * (time * 37.0).sin)
-  R.add s (R.pedL + 2 * p.style.toUInt32 + (if distant then 1 else 0)) ⟨jaw, phase, p.style.toFloat⟩ V3.zero V3.zero p.p V3.zero p.skin.toFloat top p.leg.toFloat p.hair.toFloat row.toFloat d.x d.y d.z
+  let grip := if p.act == .hands || p.act == .cower then 0.04 else
+    0.36 + 0.53 * smoothF 0.5 6.0 p.spd + 0.07 * (phase + 1.82*time).sin - 0.26 * p.talk
+  let fist := if p.punch > 0 then 1.0 else grip
+  let hands : V3 := ⟨fist, if p.gun > 0 then 0.94 else fist, 0⟩
+  R.add s (R.pedL + 2 * p.style.toUInt32 + (if distant then 1 else 0)) ⟨p.jaw, phase, p.style.toFloat⟩ ⟨p.roundLip, p.expression, p.talk⟩ hands p.p V3.zero p.skin.toFloat top p.leg.toFloat p.hair.toFloat row.toFloat d.x d.y d.z
   if p.gun > 0 && p.act != .hands && p.act != .phone && p.act != .sit && p.act != .down && p.act != .cower && !p.swim then
     let r := rots[6]!
     let hand := poss[6]! + r.rot (⟨-0.312, 0.835, 0.045⟩ - Human.joints[6]!)

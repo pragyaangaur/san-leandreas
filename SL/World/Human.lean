@@ -58,6 +58,10 @@ def prims (style : Nat) : Array Prim :=
     ⟨⟨if f then 0.044 else 0.050, 1.622, 0.004⟩, ⟨0.010, if f then 1.595 else 1.588, 0.052⟩, 0.030, 0.024, 2, skin, 0.024⟩,
     ⟨⟨if f then -0.044 else -0.050, 1.622, 0.004⟩, ⟨-0.010, if f then 1.595 else 1.588, 0.052⟩, 0.030, 0.024, 2, skin, 0.024⟩,
     ⟨⟨-0.012, 1.612, 0.054⟩, ⟨0.012, 1.612, 0.054⟩, 0.032, 0.032, 2, skin, 0.03⟩,
+    -- Mandible and masseters. The jaw tapers towards a broad chin.
+    ⟨⟨0.049,1.628,0.003⟩, ⟨0.021,1.598,0.049⟩, if f then 0.023 else 0.031, if f then 0.020 else 0.025, 2, skin, 0.021⟩,
+    ⟨⟨-0.049,1.628,0.003⟩, ⟨-0.021,1.598,0.049⟩, if f then 0.023 else 0.031, if f then 0.020 else 0.025, 2, skin, 0.021⟩,
+    ⟨⟨-0.013,1.591,0.059⟩, ⟨0.013,1.591,0.059⟩, if f then 0.017 else 0.021, if f then 0.017 else 0.021, 2, skin, 0.014⟩,
     -- The orbital rims and cheek bones catch the side light.
     ⟨⟨0.030, 1.675, 0.064⟩, ⟨0.037, 1.675, 0.061⟩, 0.017, 0.015, 2, skin, 0.009⟩,
     ⟨⟨-0.030, 1.675, 0.064⟩, ⟨-0.037, 1.675, 0.061⟩, 0.017, 0.015, 2, skin, 0.009⟩,
@@ -141,7 +145,9 @@ def shell (rows : Array (Float × Float × Float × Float)) (bone col region : U
     let a := j.toFloat * pi / 16.0
     let ripple := 1.0 + 0.012 * (a * 9.0 + y * 11.0).sin + 0.009 * (a * 17.0 - y * 6.0).sin
     (⟨a.sin * w * ripple, y, z + a.cos * d * ripple⟩ : V3)
-  grid (rows.size - 1) 32 pos (fun _ _ => (col, part region bone, 0.0)) true
+  grid (rows.size - 1) 32 pos (fun i _ =>
+    let hem := smoothF 1.28 0.98 rows[i]!.1
+    (col, Mat.mk region bone 0 (hem * 210).toUInt32, 0.0)) true
 
 /-- Mechanic's bib, formalwear and the asymmetric optical rig share the
 skeleton of the base mesh. Details stay rigid around the head and sternum. -/
@@ -247,6 +253,25 @@ def wardrobe (style : Nat) : BaseIO Unit := do
       ball ⟨x, y + high, -0.028⟩ ⟨0.018, 0.026, 0.061⟩ 5 tone hair
       beam ⟨x, y + high, -0.013⟩ ⟨x - lean, y - 0.017, 0.055 - 0.037 * u * u⟩ 0.011 6 tone hair
       ball ⟨x - lean, y - 0.017, 0.047 - 0.037 * u * u⟩ ⟨0.013, 0.017, 0.019⟩ 5 tone hair
+    -- Tapered, side-parted locks over the hairline. The ends sit clear
+    -- of the scalp so they cast shadows and can move independently.
+    for i in [0:30] do
+      let seed := i.toUInt32
+      let u := (i.toFloat - 14.5) / 14.5
+      let parting := if u > 0.48 then 1.0 else -1.0
+      let sweep := (if f then 0.024 else 0.014) * parting
+      let fall := rndR 67 seed 0.004 0.021 + (if f && u < -0.37 then 0.035 else 0)
+      let radius := rndR 68 seed 0.002 0.0065
+      let tone := shade white (rndR 69 seed 0.61 1.0)
+      let pos := fun (j k : Nat) =>
+        let t := j.toFloat / 9
+        let a := 2 * pi * k.toFloat / 5
+        let r := radius * (1.05 - 0.99*t*t)
+        let x := u * 0.055 + sweep * t + 0.007 * (4.0*t + 2.0*u).sin
+        let y := 1.788 - 0.031*u*u + 0.017*(pi*t).sin - t*t*(0.049 + fall)
+        let z := -0.017 + (0.095 - 0.035*u*u) * (1.65*t).sin
+        (⟨x + r*a.cos, y + r*a.sin*(1-t), z + r*a.sin*t⟩ : V3)
+      grid 9 5 pos (fun _ _ => (tone, hair, 0.0)) true
   if style == 4 then
     -- Stitched brim, headband and a metallic badge over the peak.
     ball ⟨0,1.731,0.102⟩ ⟨0.095,0.013,0.084⟩ 10 dark (part 11 2)
@@ -337,8 +362,8 @@ def wardrobe (style : Nat) : BaseIO Unit := do
       -- Sew the sleeve into the chest along a sloping shoulder seam.
       -- The first rows follow the torso, the cuff follows the upper arm.
       let rows : Array (Float × Float × Float × UInt32) :=
-        #[(-0.268,0.098,0.029,255),(-0.215,0.142,0.06,210),(-0.158,0.178,0.076,155),
-          (-0.093,0.191,0.082,97),(0.018,0.194,0.085,65),(0.11,0.199,0.082,32),
+        #[(-0.268,0.098,0.029,255),(-0.189,0.142,0.056,210),(-0.126,0.171,0.069,155),
+          (-0.068,0.184,0.077,97),(0.018,0.194,0.081,65),(0.11,0.199,0.082,32),
           (0.22,0.206,0.071,0),(0.45,0.223,0.069,0),(0.67,0.239,0.072,0),(0.83,0.251,0.069,0)]
       let pos := fun (i j : Nat) =>
         let (t, x, r, _) := rows[i]!
@@ -366,6 +391,34 @@ def wardrobe (style : Nat) : BaseIO Unit := do
       for i in [0:4] do
         let z := 0.028 + 0.018 * i.toFloat
         beam ⟨x - 0.034,0.101,z⟩ ⟨x + 0.034,0.101,z + 0.008⟩ 0.004 5 accent (part 11 foot)
+
+/-- Anatomical landmarks in metres in the unposed face. Compact cubic
+profiles preserve the silhouette where the cheeks meet the temples. -/
+def relief (style : Nat) (x y : Float) : Float :=
+  let x := x.abs
+  let patch := fun (cx cy w h : Float) =>
+    let a := (x - cx) / w
+    let b := (y - cy) / h
+    let k := sat (1 - a*a - b*b)
+    k*k
+  let brow := if style == 4 || style == 2 then 0.004 else 0.002
+  let cheek := if style == 3 || style == 6 then 0.0028 else 0.0018
+  let chin := if style == 2 || style == 0 then 0.006 else 0.003
+  let orbit := brow * patch 0.027 1.696 0.038 0.015
+    - 0.0065 * patch 0.032 1.676 0.033 0.022
+    + 0.004 * patch 0.031 1.676 0.018 0.011
+    + cheek * patch 0.048 1.655 0.028 0.016
+    - 0.0016 * patch 0.051 1.625 0.027 0.027
+  let nose := 0.003 * patch 0 1.663 0.011 0.033
+    - 0.0017 * patch 0.009 1.635 0.007 0.005
+    - 0.002 * patch 0 1.626 0.006 0.011
+    - 0.002 * patch (0.021 + (1.637-y)*0.39) 1.624 0.006 0.024
+  let mouth := 0.002 * patch 0.007 1.616 0.016 0.006
+    - 0.002 * patch 0 1.610 0.028 0.0045
+    + 0.003 * patch 0 1.605 0.021 0.006
+    - 0.003 * patch 0 1.598 0.023 0.006
+    - 0.003 * patch 0.025 1.611 0.009 0.008
+  orbit + nose + mouth + chin * patch 0 1.584 0.033 0.015
 
 /-- Fit the lattice around the head above the shoulders. Carry the same
 coordinate map through both sampling and vertex reconstruction so the neck
@@ -424,7 +477,16 @@ def build (style : Nat) (work : UInt32) (distant : Bool) : BaseIO Unit := do
       let w := 0.5 * smoothF 0.045 0.0 (d2 - d1)
       let reg := i1.region
       store32 (at' x y z + 4) (← count)
-      vert p.x p.y p.z n.x n.y n.z 0 0 0 (Mat.mk reg i1.bone b2 (w * 255.0).toUInt32)
+      -- A height displacement changes the two tangents by dz/dx and
+      -- dz/dy. Transform the original normal by the inverse transpose.
+      let (z, normal) := if !distant && (reg == 0 || reg == 8) && p.z > 0.032 && py > 1.56 && py < 1.72 then
+          let face := relief style
+          let gain := smoothF 0.032 0.061 p.z
+          let dx := 0.73 * gain * (face (p.x+ep) py - face (p.x-ep) py) / (2*ep)
+          let dy := 0.73 * gain * (face p.x (py+ep) - face p.x (py-ep)) / (2*ep)
+          (p.z + gain * face p.x py, (⟨n.x - n.z*dx, n.y - n.z*dy, n.z⟩ : V3).norm)
+        else (p.z, n)
+      vert p.x p.y z normal.x normal.y normal.z 0 0 0 (Mat.mk reg i1.bone b2 (w * 255.0).toUInt32)
   -- a quad across each grid edge that changes sign
   for z in [1:nz.toNat - 1] do for y in [1:ny.toNat - 1] do for x in [1:nx.toNat - 1] do
     let x := x.toUInt32; let y := y.toUInt32; let z := z.toUInt32

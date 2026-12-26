@@ -292,7 +292,7 @@ def stepPed (i : Nat) (dt : Float) : G Unit := do
     let q := if o.y > 0.5 then ⟨o.x, q.y, o.z⟩ else q
     let sp := v.flat.len
     let yaw := if p.act != .down && p.aim < 0.3 && sp > 0.4 then dampA p.yaw (yawOf v) 8.0 dt else p.yaw
-    p := { p with p := q, v, spd := if p.act == .down then 0.0 else sp, yaw, ph := p.ph + dt * (2.6 + 1.75 * sp) * (if sp > 0.15 then 1.0 else 0.0), ground := onG }
+    p := { p with p := q, v, spd := if p.act == .down then 0.0 else sp, yaw, ph := Person.advance p sp dt, ground := onG }
     if q.y < -0.6 then p := { p with t := 1e6 }
   -- cars hit people
   if p.act != .sit then

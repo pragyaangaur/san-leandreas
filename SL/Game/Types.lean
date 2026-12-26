@@ -115,6 +115,9 @@ structure Ped where
   walkT : Float := 0
   /-- 1 while this person speaks in a scene -/
   talk : Float := 0
+  jaw : Float := 0
+  roundLip : Float := 0
+  expression : Float := 0
   /-- time under the gun of the player, and whether the pockets are empty -/
   held : Float := 0
   robbed : Bool := false
@@ -439,3 +442,5 @@ def Body.invI (b : Body) (t : V3) : V3 :=
 @[inline] def V3.distF (a b : V3) : Float := (a - b).flat.len
 @[inline] def dirY (yaw : Float) : V3 := ⟨yaw.sin, 0, yaw.cos⟩
 @[inline] def yawOf (d : V3) : Float := Float.atan2 d.x d.z
+
+def lineTime (t : String) : Float := 1.7 + 0.052 * t.length.toFloat

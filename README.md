@@ -83,7 +83,7 @@ More detail is in [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Limits
 
-Characters share eight procedural body types. They blink, gesture and move their jaws during dialogue. Speech is subtitled, with no voice acting or phoneme matching. Storefronts and the Ferris wheel are scenery.
+Characters share eight procedural body types. Walking and running use two-link leg animation, with a flat ground plane for the feet. Mouth shapes follow the letters and timing of each subtitle. There is no voice acting. Storefronts and the Ferris wheel are scenery.
 
 - All 14 jobs were completed by test scripts, which mostly move the player from target to target. The jump and the job where you follow a car were also driven by a simple steering script. The author has also finished the whole story by hand. The difficulty has been tried by one player only.
 - Steering, weapons, crimes and police levels were measured by scripts. The feel of the steering and the strength of the police have not been tested with a group of players.

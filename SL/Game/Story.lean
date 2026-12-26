@@ -152,8 +152,6 @@ def current (s : World) : Option (Job × Step) := do
 
 /-- add a line of dialogue behind those that are still waiting -/
 def line (who : Nat) (text : String) : G Unit := modify fun s => { s with lines := s.lines.push (who, text), lineT := if s.lines.isEmpty then 0.0 else s.lineT }
-/-- how long a line stays on the screen -/
-def lineTime (t : String) : Float := 1.7 + 0.052 * t.length.toFloat
 
 /-- show the lines one after the other -/
 def speak (dt : Float) (skip : Bool) : G Unit := modify fun s =>
