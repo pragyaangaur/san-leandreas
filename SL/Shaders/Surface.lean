@@ -563,7 +563,7 @@ def surfFS (k : Kind) : Sh Unit := do
       skin ≔ 1.0 - shirt
     let sk ← v <| unpack vICol.x
     sk ≔ sk * sk
-    let tp ← v <| unpack vICol.y
+    let tp ← v <| unpack (abs vICol.y)
     let id ← v <| fract (vICol.y * 0.0137 + vICol.z * 0.0071)
     tp ≔ tp * tp
     let lg ← v <| unpack vICol.z
@@ -581,12 +581,12 @@ def surfFS (k : Kind) : Sh Unit := do
       let pr ← v <| smooth 0.052 0.049 (length ((L.xy - vec2 0 1.27) * vec2 1.0 1.25)) * step 0.05 L.z
       cloth ≔ sel (id <. 0.24) (mix tp (tp * 0.25 + 0.42) st) (sel (id <. 0.40) (tp * (0.45 + 0.75 * ck)) (sel (id <. 0.62) (mix tp (vec3 0.75 0.72 0.66) (pr * 0.85)) tp))
     -- The player's jacket has a striped sunset and a dark mountain silhouette.
-    iff (vICol.y ==. 14839870) do
+    iff (vICol.y <. 0) do
       let hem ← v (smooth 0.96 1.04 L.y * smooth 1.52 1.46 L.y)
       let trim ← v (band 1.254 1.272 L.y * step 0.19 ax + band 0.964 0.98 L.y)
-      cloth ≔ mix (vec3 0.022 0.041 0.071) (vec3 0.034 0.066 0.093) hem
+      cloth ≔ mix (vec3 0.025 0.049 0.083) (vec3 0.046 0.098 0.129) hem
       cloth ≔ mix cloth (vec3 1 0.43 0.095) (sat trim)
-      let q ← v ((L.xy - vec2 0 1.292) / 0.132)
+      let q ← v ((L.xy - vec2 0 1.292) / 0.139)
       let disk ← v (smooth 1.01 0.95 (length q) * step 0.025 (-L.z))
       let ridge ← v (0.26 - 1.35 * abs (q.x + 0.28))
       let hill ← v (max ridge (0.04 - abs (q.x - 0.48)))
@@ -614,6 +614,8 @@ def surfFS (k : Kind) : Sh Unit := do
     let hairC ← v <| hr * (0.55 + 0.9 * strand)
     let sum ← v <| max (skin + hair + shoe + gear + pants + shirt) 0.001
     s.alb ≔ (skinC * skin + hairC * hair + shoeC * shoe + gearC * gear + leg * pants + cloth * shirt) / sum
+    iff (vICol.y <. 0) do
+      s.emi ≔ s.alb * shirt * (0.12 + 0.10 * night)
     s.rough ≔ (0.50 * skin + 0.46 * hair + 0.42 * shoe + 0.62 * gear + 0.90 * pants + (0.88 - 0.2 * suit) * shirt) / sum
     s.trans ≔ 0.26 * skin
     -- folds gather at the waist, the elbows and the knees

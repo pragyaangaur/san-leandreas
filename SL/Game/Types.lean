@@ -233,7 +233,7 @@ structure World where
   v : R.View := default
   -- clock and weather
   time : Float := 0
-  hour : Float := 16.6
+  hour : Float := 17.12
   hourRate : Float := 0.012
   rain : Float := 0
   rainTo : Float := 0
@@ -401,6 +401,9 @@ structure World where
 abbrev G := StateT World BaseIO
 
 namespace World
+
+/-- Both the sun and local lights follow the twilight tour until the player starts. -/
+def renderHour (s : World) : Float := if s.started then s.hour else 18.16
 /-- random number in [0, 1) that moves the seed on -/
 def rand : G Float := modifyGet fun s => (rnd s.seed 77, { s with seed := s.seed + 1 })
 def randR (a b : Float) : G Float := return a + (b - a) * (← rand)

@@ -100,9 +100,9 @@ def finalFS : Sh Unit := do
   let d ← v (texL tDepth uv 0).x
   let sz ← v (texSize t0)
   -- motion blur along the velocity of the pixel
-  let vl ← v (vel * 0.55)
+  let vl ← v (vel * 0.32)
   let ln ← v (length (vl * sz))
-  vl *≔ min (1 : E .f) (26.0 / max ln 0.001)
+  vl *≔ min (1 : E .f) (16.0 / max ln 0.001)
   let c ← v (texL t0 uv 0).xyz
   iff (ln >. 2.0 &&. d >. 0.0) do
     let j ← v (ign fragCoord.xy)
@@ -117,22 +117,22 @@ def finalFS : Sh Unit := do
   let e ← v (0.75 / sz)
   let bl ← v <| ((texL t0 (uv + vec2 e.x 0) 0).xyz + (texL t0 (uv - vec2 e.x 0) 0).xyz + (texL t0 (uv + vec2 0 e.y) 0).xyz + (texL t0 (uv - vec2 0 e.y) 0).xyz) * 0.25
   c ≔ max (c + clamp (c - bl) (-0.25 * (c + 0.02)) (0.25 * (c + 0.02)) * (1.1 * smooth 6 1 ln)) 0
-  c ≔ mix c (texL tBloom uv 0).xyz (0.045 + 0.04 * night + 0.03 * rain)
+  c ≔ mix c (texL tBloom uv 0).xyz (0.035 + 0.065 * night + 0.03 * rain)
   let l ← v (exp2 (texL tLum (vec2 0.5 0.5) 0).x)
   -- partial adaptation keeps the night dark
-  let ex ← v <| 0.30 / pow (max l 0.004) 0.74 * mix (1 : E .f) 0.44 night
+  let ex ← v <| 0.275 / pow (max l 0.004) 0.74 * mix (1 : E .f) 0.51 night
   c *≔ ex * grade.y
   let q ← v (uv - 0.5)
   c *≔ 1.0 - dot q q * 0.55
   c ≔ film c
   -- warm highlights and cool shadows
   let ll ← v (lum c)
-  c ≔ c * mix (vec3 0.985 1.0 1.02) (vec3 1.03 1.0 0.96) (smooth 0.05 0.7 ll)
-  c ≔ mix (spl ll) c (1.22 * grade.x)
+  c ≔ c * mix (vec3 0.83 0.99 1.17) (vec3 1.065 1.0 0.928) (smooth 0.05 0.7 ll)
+  c ≔ mix (spl ll) c (1.19 * grade.x)
   c ≔ pow (sat c) (0.4545 : E .v3)
   -- a soft S curve in display space adds contrast without cutting off the shadows
   c ≔ mix c (c * c * (3.0 - 2.0 * c)) 0.62
-  c +≔ (hash21 (fragCoord.xy + frameNo * 3.1) - 0.5) * 0.018
+  c +≔ (hash21 (fragCoord.xy + frameNo * 3.1) - 0.5) * 0.007
   -- red pulse when hurt
   c ≔ mix c (vec3 0.5 0.02 0.02) (sat (dot q q * 1.7) * grade.z * 0.8)
   c *≔ 1.0 - grade.w
@@ -177,6 +177,9 @@ def uiFS : Sh Unit := do
     let r ← v (length l)
     let an ← v <| fract (atan2 l.x (-l.y) / 6.28318 + 1.0)
     a ≔ smooth 0.75 (-0.75) (abs (r - hs.x + k.z) - k.z) * step an k.y) do
+  ifel (ty ==. 5) (do
+    -- Left edge of the title screen fades under the lettering.
+    a ≔ 1.0 - smooth 0 1 uv.x) do
   ifel (ty ==. 4) (do
     -- arrow head that points up
     let q ← v (l / hs)

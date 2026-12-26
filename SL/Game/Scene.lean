@@ -93,6 +93,9 @@ def car (w : World) (st : R.Stage) (c : Car) (dt night : Float) : BaseIO Unit :=
         R.lamp st p (if near then 34.0 else 24.0) ((if near then 190.0 else 220.0) • (⟨1, 0.93, 0.8⟩ : V3)) (z - (0.13 : Float) • y).norm 0.86
         if (-(z.dot e)) > 0.0 then glow st (p + (0.15 : Float) • z) (0.35 + 0.004 * d) ⟨1, 0.93, 0.82⟩ (1.5 * sat (-(z.dot e) / d))
       if near then R.lamp st (o + (sh.tail * 0.8) • y - (h + 0.35) • z) 5.0 ((if braking then 5.0 else 1.4) • (⟨1, 0.05, 0.03⟩ : V3)) V3.zero (-1)
+    if c.burn && d < 65.0 then
+      let jet := o + (sh.sill + 0.055) • y - (sh.len * 0.5 + 0.18) • z
+      R.lamp st jet 3.2 ⟨0.42, 1.45, 4.6⟩ V3.zero (-1)
     if siren then
       let on := fractF (w.time * 2.2) < 0.5
       let cl : V3 := if on then ⟨1, 0.05, 0.05⟩ else ⟨0.06, 0.18, 1⟩
@@ -118,13 +121,25 @@ def rain (w : World) (st : R.Stage) : BaseIO Unit := do
     let l := 0.55 + 0.3 * rnd q 4
     R.rib st a (a + l • dir) wd (0.4 • (⟨0.7, 0.78, 0.9⟩ : V3)) (0.30 * w.rain)
 
-/-- fill all lists for this frame -/
+/-- Rotate the rim around the axle and translate the cabins without rolling them. -/
+def ferris (w : World) (st : R.Stage) (night dt : Float) : BaseIO Unit := do
+  if (w.ceye - City.wheelHub).len > 1700 then return
+  let a := w.time * 0.077
+  R.add st Props.wheel.toUInt32 ⟨a.cos,a.sin,0⟩ ⟨-a.sin,a.cos,0⟩ ⟨0,0,1⟩ City.wheelHub V3.zero 1 1 1 0 0 0 night 0
+  for i in [0:Props.cabins] do
+    let t := a + 2.0 * pi * i.toFloat / Props.cabins.toFloat
+    let p := City.wheelHub + ⟨Props.radius * t.cos, Props.radius * t.sin, 0⟩
+    let c : V3 := if i % 2 == 0 then ⟨1, 0.25, 0.18⟩ else ⟨0.05, 0.71, 0.77⟩
+    let motion := (dt * 0.077 * Props.radius) • (⟨-t.sin, t.cos, 0⟩ : V3)
+    R.add st Props.gondola.toUInt32 ⟨1,0,0⟩ V3.up ⟨0,0,1⟩ p motion c.x c.y c.z 0 0 0 night 0
+
 def build (dt : Float) : G Unit := do
   let w ← get
   let st := w.l.stage
-  let sun := R.sunAt w.hour
+  let sun := R.sunAt w.renderHour
   let night := smoothF 0.10 (-0.06) sun.y
   spots w st night
+  ferris w st night dt
   for c in w.cars do car w st c dt night
   let eye := w.ceye
   for p in w.peds do
@@ -160,7 +175,7 @@ def build (dt : Float) : G Unit := do
       let a := w.time * 0.55 + k.toFloat * pi
       let d := dirY a
       let sd := (d.cross (o - eye)).norm
-      R.rib st o (o + (150.0 : Float) • d) ((3.2 : Float) • sd) ⟨0.9, 0.8, 0.55⟩ (0.05 * night)
+      R.shaft st o (o + (155.0 : Float) • d) sd 6.8 ⟨0.9, 0.8, 0.55⟩ (0.12 * night)
     glow st o 4.0 ⟨1, 0.85, 0.55⟩ (3.0 * night)
   if let some (p, v, _) := w.chop then
     let yaw := yawOf (w.me.p - p)
@@ -173,7 +188,7 @@ def build (dt : Float) : G Unit := do
     if night > 0.1 then
       R.lamp st o 95.0 ((700.0 * night) • (⟨0.85, 0.93, 1⟩ : V3)) d 0.984
       let e := o + (o.dist w.me.p) • d
-      R.rib st o e ((1.4 : Float) • (d.cross (o - eye)).norm) ⟨0.6, 0.7, 0.85⟩ (0.05 * night)
+      R.shaft st o e (d.cross (o - eye)).norm 4.1 ⟨0.6, 0.7, 0.85⟩ (0.13 * night)
     let on := fractF (w.time * 2.0) < 0.5
     glow st (p + ⟨0, 0.3, 0⟩) 0.8 (if on then ⟨1, 0.05, 0.05⟩ else ⟨0.06, 0.18, 1⟩) 2.5
   -- short lived things

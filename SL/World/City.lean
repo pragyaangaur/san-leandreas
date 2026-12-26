@@ -173,6 +173,20 @@ def midrise (adv : UInt32) (x0 z0 x1 z1 h : Float) (sd : UInt32) (style col : UI
           box cx y (z + s * 0.75) (w * 0.36) 0.14 0.75 0 (rgb 240 236 226) Mat.conc (rgb 240 236 226) Mat.conc 3
           box cx (y + 0.14) (z + s * 1.46) (w * 0.36) 0.85 0.03 0 0 Mat.glass 0 Mat.glass 0
       let c := pickC sd 90 neon
+      -- Double-sided hotel blade facing traffic along the strip.
+      let name := #[#["P", "A", "L", "M", "S"], #["T", "I", "D", "A", "L"], #["S", "O", "L"], #["L", "U", "N", "A"], #["W", "A", "V", "E"], #["S", "U", "R", "F"]][(rndI sd 94 6).toNat]!
+      let sx := x0 + 1.0
+      let sz := z1 + 1.56
+      let ht := fmin 1.55 ((h - 6.0) / name.size.toFloat)
+      let high := name.size.toFloat * ht + 0.72
+      bx sx (y1 + 1.0) sz 0.18 high 0.85 (rgb 24 28 47) (Mat.plain 90 25)
+      bx sx (y1 + 1.0) (sz + 0.86) 0.2 high 0.046 c (Mat.glow 26 30)
+      for h : i in [0:name.size] do
+        let str := name[i]
+        let w ← textW adv str ht 1
+        let y := y1 + 1.42 + (name.size - i - 1).toFloat * ht
+        for side in [-1.0, 1.0] do
+          text adv str ⟨sx + side * 0.2, y, sz + side * w * 0.5⟩ ⟨0,0,-side⟩ V3.up ht 1 c Mat.glyph
       box (x0 + 1.0) (y1 + 1.0) (z1 + 0.5) 0.12 (h - 3.0) 0.5 0 c (Mat.glow 30 40) c (Mat.glow 30 40) 1
 
 /-- Downtown tower in tiers. The outline, number of tiers and crown vary with the seed. -/
@@ -221,6 +235,13 @@ def tower (adv : UInt32) (cx cz hx hz h : Float) (sd : UInt32) : P Unit := do
       lid o top (rgb 128 126 122) Mat.roof
       let e := scaleAbout cx cz (k * 1.012) outline
       walls e (top - 1.2) (top + 1.1) (shade col 0.7) (Mat.plain 80 150) (shape == 2)
+      -- Light reveals and corner fins give the towers a silhouette at street level.
+      if h > 65.0 then
+        let accent := pickC sd 67 #[rgb 252 172 94, rgb 59 204 234, rgb 255 95 102]
+        walls (scaleAbout cx cz (k * 1.014) outline) (top - 0.96) (top - 0.66) accent (Mat.glow 22 5) (shape == 2)
+        if shape != 2 then
+          for p in o do
+            bx p.x y p.z 0.33 (top - y + 1.5) 0.33 (shade col 1.15) (Mat.plain 100 88)
       -- inside of the parapet
       walls (scaleAbout cx cz (k * 0.985) outline).reverse (top - 0.1) (top + 1.1) (shade col 0.7) Mat.conc (shape == 2)
       y := top
@@ -231,7 +252,10 @@ def tower (adv : UInt32) (cx cz hx hz h : Float) (sd : UInt32) : P Unit := do
       ball ⟨cx, y + h * 0.17 + 6.2, cz⟩ ⟨0.5, 0.5, 0.5⟩ 6 (rgb 255 60 50) (Mat.glow 90 40)
     else if crown == 1 then
       let o := scaleAbout cx cz (k * 0.62) outline
-      walls o y (y + 7.0) (pickC sd 5 neon) (Mat.glow 14 14) (shape == 2)
+      walls o y (y + 7.0) (rgb 46 63 80) (Mat.facade 3 sd) (shape == 2)
+      for b in [0:3] do
+        let yy := y + 4.5 + b.toFloat * 0.84
+        walls (scaleAbout cx cz (k * 0.625) outline) yy (yy + 0.37) (pickC sd 5 neon) (Mat.glow 28 12) (shape == 2)
       lid o (y + 7.0) (rgb 90 90 94) Mat.roof
     else if crown == 2 then
       cyl cx y cz 7.5 7.5 0.5 28 (rgb 90 94 98) Mat.conc true
@@ -341,6 +365,9 @@ def block (adv : UInt32) (i j : Nat) : P Unit := do
       else tower adv ((p + r) * 0.5) ((q + t) * 0.5) hx hz ht e
     for k in [0:6] do
       let u := (k.toFloat + 0.5) / 6.0
+      if k % 2 == 0 then
+        for x in [x0 + 3.4, x1 - 3.4] do
+          spot Props.palm x B0 (lerpF z0 z1 u) (u * 19.0) (rndR sd (k.toUInt32 + 310) 1.15 1.84)
       spot Props.oak (lerpF x0 x1 u) B0 (z0 + 2.2) (u * 40.0) 0.72
       spot Props.oak (lerpF x0 x1 u) B0 (z1 - 2.2) (u * 50.0) 0.72
   | .midtown => do
@@ -455,11 +482,20 @@ def parkArea : P Unit := do
       cyl cx (B0 + 1.7) cz 0.4 0.25 0.9 14 (rgb 206 198 184) Mat.conc true
     disc cx cz 5.0 G (B0 + 0.55)
     disc cx cz 0.8 G (B0 + 1.75)
-    for k in [0:26] do
+    -- Twin avenues, with gaps at the park entrances and ground cover at the trunks.
+    for x in [x0 + 6.8, x1 - 6.8] do
+      for k in [0:8] do
+        let z := z0 + 6.0 + 13.4 * k.toFloat + (if k == 1 then 3.8 else 0.0)
+        let seed := sd + k.toUInt32
+        spot Props.palm x B0 z (rndR seed 120 0 6.28) (rndR seed 121 1.13 1.88)
+        for l in [0:3] do
+          let a := l.toFloat * 2.09 + rnd seed 123
+          spot Props.bush (x + 0.88 * a.sin) B0 (z + 0.88 * a.cos) a (rndR seed (l.toUInt32 + 212) 0.84 1.52)
+    for k in [0:38] do
       let q := k.toUInt32
       let x := lerpF (x0 + 6.0) (x1 - 6.0) (rnd sd (q + 1)); let z := lerpF (z0 + 6.0) (z1 - 6.0) (rnd sd (q + 50))
       if (x - cx).abs > 4.0 && (z - cz).abs > 4.0 then
-        spot (if k % 5 == 0 then Props.pine else Props.oak) x B0 z (rnd sd (q + 90) * 6.0) (rndR sd (q + 130) 0.8 1.35)
+        spot (if k % 5 == 0 then Props.pine else Props.oak) x B0 z (rnd sd (q + 90) * 6.0) (rndR sd (q + 130) 0.87 1.86)
     for k in [0:4] do spot Props.bench (cx + 2.6) B0 (lerpF (z0 + 12.0) (z1 - 12.0) (k.toFloat / 3.0)) (-pi / 2.0) 1.0
     spot Props.gem cx (B0 + 3.4) cz 0 0.0001
 
@@ -562,7 +598,43 @@ def ribbon (c : Array V3) (w : Float) (kind : UInt32) (walls' : Bool) : P Unit :
       spot Props.lamp q.x (mid.y - 0.5) q.z (yaw - pi / 2.0 + pi) 1.0
     s := s + l
 
-/-- Boardwalk, pier with a lighthouse, lifeguard huts and parasols -/
+/-- Centre of the Ferris wheel above the pier extension. -/
+def wheelHub : V3 := ⟨168, 40, 867⟩
+
+def wheelPier : P Unit := do
+  let y := G + 1.4
+  let x := wheelHub.x; let z := wheelHub.z
+  addDeck ⟨134, y, z⟩ ⟨192, y, z⟩ 11
+  mark 134 (z - 11) 192 (z + 11) (rgb 186 150 112)
+  geo x z do
+    floorAt 134 (z - 11) 192 (z + 11) y (rgb 178 140 104) Mat.wood
+    walls (rect 134 (z - 11) 192 (z + 11)) (y - 0.77) y (rgb 130 100 76) Mat.wood false
+    beam (wheelHub - ⟨0,0,5⟩) (wheelHub + ⟨0,0,5⟩) 1.15 14 (rgb 234 227 214) (Mat.plain 120 50)
+  for side in [-1.0, 1.0] do
+    let rail := z + side * 10.85
+    solid 163 rail 29 0.055 y (y + 1.1) 0
+    geo x z do
+      beam ⟨134, y + 1.06, rail⟩ ⟨192, y + 1.06, rail⟩ 0.052 6 (rgb 237 224 204) (Mat.plain 110 0)
+      for i in [0:13] do
+        let px := 134.0 + i.toFloat * 58.0 / 12.0
+        cyl px y rail 0.07 0.07 1.1 6 (rgb 232 222 208) (Mat.plain 110 0) true
+        ball ⟨px,y + 1.21,rail⟩ ⟨0.145,0.145,0.145⟩ 5 (rgb 255 169 82) (Mat.glow 42 20)
+    let edge := z + side * 9.2
+    for i in [0:6] do
+      let px := 137.0 + i.toFloat * 10.4
+      disc px edge 0.43 (-16) (y - 0.7)
+      geo x z do cyl px (-16) edge 0.44 0.44 (y + 15.3) 9 (rgb 127 98 76) Mat.bark false
+    for dx in [-14.0, 14.0] do
+      let p : V3 := ⟨x + dx, y, edge⟩
+      let top := wheelHub + ⟨0,0,side * 4.2⟩
+      geo x z do
+        beam p top 0.74 10 (rgb 228 226 217) (Mat.plain 128 60)
+        bx p.x y edge 1.3 1.25 1.3 (rgb 152 155 163) Mat.conc
+      solid p.x edge 1.3 1.3 y (y + 1.25) 0
+      for i in [0:20] do
+        let v := p + ((i.toFloat + 0.5) / 20.0) * (top - p)
+        solid v.x v.z 0.85 0.75 (v.y - 0.9) (v.y + 0.9) 0
+
 def beach (adv : UInt32) : P Unit := do
   geo (-300) 645 do
     floorAt (-771) 631 841 650 (G + 0.05) (rgb 176 142 108) Mat.wood
@@ -593,6 +665,7 @@ def beach (adv : UInt32) : P Unit := do
       box x (y + 1.94) (z - 0.4) 1.4 2.0 1.2 0 c Mat.wood c Mat.wood 1
       bx x (y + 3.94) (z - 0.2) 1.8 0.12 1.8 (rgb 250 248 240) (Mat.plain 170 0)
   -- pier
+  wheelPier
   let px := 110.0
   addDeck ⟨px, G + 0.06, 640⟩ ⟨px, G + 1.4, 675⟩ 9.0
   addDeck ⟨px, G + 1.4, 675⟩ ⟨px, G + 1.4, 905⟩ 9.0
@@ -626,6 +699,7 @@ def beach (adv : UInt32) : P Unit := do
     for a in [-8.6, 8.6] do bx (px + a) (G + 1.0) 676 0.3 7.4 0.3 (rgb 236 90 84) (Mat.plain 120 20)
     bx px (G + 6.6) 676 (tw * 0.5 + 0.8) 3.0 0.18 (rgb 28 40 62) (Mat.plain 110 20)
     text adv s ⟨px + tw * 0.5, G + 7.0, 675.78⟩ ⟨-1, 0, 0⟩ V3.up 2.4 1 (rgb 255 200 90) Mat.glyph
+    text adv s ⟨px - tw * 0.5, G + 7.0, 676.22⟩ ⟨1, 0, 0⟩ V3.up 2.4 1 (rgb 255 200 90) Mat.glyph
     -- lighthouse with spiral stripes; its beam is drawn by the renderer
     for i in [0:12] do
       let h := i.toFloat * 2.2

@@ -500,9 +500,9 @@ def beacon (st : R.Stage) (eye p : V3) (r : Float) (c : V3) (time : Float) : Bas
     let a := i.toFloat / n.toFloat * 2.0 * pi + time * 0.6
     let b := a + 2.0 * pi / n.toFloat * 1.02
     let q := p + ⟨r * a.cos, 0.16, r * a.sin⟩; let q2 := p + ⟨r * b.cos, 0.16, r * b.sin⟩
-    R.rib st q q2 ⟨0, 0.12, 0⟩ (2.2 • c) 0.7
+    R.rib st q q2 ⟨0, 0.065, 0⟩ (1.8 • c) 0.72
   let side := ((p - eye).cross V3.up).norm
-  R.rib st p (p + ⟨0, 26, 0⟩) ((0.35 : Float) • side) (1.5 • c) (0.16 * sat (((p - eye).len - 5.0) * 0.05))
+  R.rib st p (p + ⟨0, 26, 0⟩) ((0.35 : Float) • side) (1.5 • c) (0.16 * sat (((p - eye).len - 17.0) * 0.045))
 
 def draw : G Unit := do
   let s ← get

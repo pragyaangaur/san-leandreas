@@ -24,7 +24,11 @@ def bus : Nat := 16
 def pistol : Nat := 17
 def rifle : Nat := 18
 def tube : Nat := 19
-def nProps : Nat := 20
+def wheel : Nat := 20
+def gondola : Nat := 21
+def nProps : Nat := 22
+def radius : Float := 30.0
+def cabins : Nat := 20
 def nPlants : Nat := 3
 
 def leafCard (c : V3) (s yaw tilt : Float) (col : UInt32) (seed : UInt32) (n' : UInt32) : BaseIO Unit := do
@@ -53,7 +57,7 @@ def buildOak (seed : UInt32) : BaseIO Unit := do
     let rr := 0.55 + 0.45 * rnd seed (q + 300)
     let s := (1.0 - cy * cy).sqrt * rr
     let g := 0.42 + 0.14 * rnd seed (q + 400)
-    leafCard ⟨2.05 * s * a.cos, 4.15 + 1.55 * cy * rr, 2.05 * s * a.sin⟩ (0.62 + 0.25 * rnd seed (q + 500)) (rnd seed (q + 600) * 6.28) (rnd seed (q + 700) * 1.6 - 0.8) (rgbF (0.38 + 0.1 * rnd seed (q + 800)) (g + 0.08) 0.2) q 7
+    leafCard ⟨2.05 * s * a.cos, 4.15 + 1.55 * cy * rr, 2.05 * s * a.sin⟩ (0.8 + 0.36 * rnd seed (q + 500)) (rnd seed (q + 600) * 6.28) (rnd seed (q + 700) * 1.6 - 0.8) (rgbF (0.22 + 0.13 * rnd seed (q + 800)) (g + 0.08) 0.2) q 7
 
 def buildPine (seed : UInt32) : BaseIO Unit := do
   beam ⟨0, -0.2, 0⟩ ⟨0, 7.4, 0⟩ 0.13 7 (rgb 105 82 62) Mat.bark
@@ -74,22 +78,26 @@ def buildPalm (seed : UInt32) : BaseIO Unit := do
   let top := tr 1.0
   for i in [0:16] do
     let a := i.toFloat * 2.399 + rnd seed i.toUInt32 * 0.3
-    let lift := 0.75 - 1.15 * (i.toFloat / 16.0)
-    let len := 2.5 + 0.5 * rnd seed (i.toUInt32 + 40)
+    let lift := 1.03 - 1.42 * (i.toFloat / 16.0)
+    let len := 3.18 + 0.65 * rnd seed (i.toUInt32 + 40)
     let d : V3 := ⟨a.cos, 0, a.sin⟩
     let sd : V3 := ⟨-a.sin, 0, a.cos⟩
     let rib := fun (t : Float) => top + (len * t * (1.0 - 0.12 * t)) * d + (⟨0, len * (lift * t - 0.95 * t * t), 0⟩ : V3)
-    let col : UInt32 := (rgbF (0.42 + 0.08 * rnd seed (i.toUInt32 + 70)) (0.55 + 0.08 * rnd seed (i.toUInt32 + 80)) 0.25) ||| ((255 : UInt32) <<< 24)
-    for j in [0:13] do
-      let t := 0.08 + j.toFloat / 13.0 * 0.92
+    let col : UInt32 := (rgbF (0.23 + 0.12 * rnd seed (i.toUInt32 + 70)) (0.39 + 0.17 * rnd seed (i.toUInt32 + 80)) 0.25) ||| ((255 : UInt32) <<< 24)
+    for j in [0:22] do
+      let t := j.toFloat / 22.0
       let p := rib t
-      let q := rib (t + 0.05)
-      let w := 0.72 * (1.0 - (2.0 * t - 0.85) * (2.0 * t - 0.85) * 0.62)
+      let q := rib (t + 1.0 / 22.0)
+      let w := 0.86 * (1.0 - (2.0 * t - 0.85) * (2.0 * t - 0.85) * 0.62)
       for s in [1.0, -1.0] do
-        let e := q + (s * w) * sd + (⟨0, -0.34 * w - 0.2 * t, 0⟩ : V3) + (0.24 * w) * d
+        let reach := w * (0.8 + 0.29 * rnd (i.toUInt32 + seed) j.toUInt32)
+        let e := q + (s * reach) * sd + (⟨0, -0.46 * reach - 0.2 * t, 0⟩ : V3) + (0.46 * reach) * d
+        let tip := e + (0.28 : Float) * (q - p)
         let k ← count
-        for v in [p, q, e] do vert v.x v.y v.z (sd.x * s * 0.35) 0.93 (sd.z * s * 0.35) 0 0 col (Mat.plain 110 0)
-        if s > 0 then tri k (k + 1) (k + 2) else tri (k + 1) k (k + 2)
+        for v in [p, q, tip, e] do vert v.x v.y v.z (sd.x * s * 0.35) 0.93 (sd.z * s * 0.35) 0 0 col (Mat.plain 110 0)
+        if s > 0 then quadIdx k else
+          tri k (k + 2) (k + 1)
+          tri k (k + 3) (k + 2)
   for i in [0:4] do ball ⟨top.x + 0.17 * (i.toFloat * 1.6).cos, top.y - 0.18, top.z + 0.17 * (i.toFloat * 1.6).sin⟩ ⟨0.12, 0.13, 0.12⟩ 6 (rgb 110 88 50) (Mat.plain 170 0)
 
 def steel : UInt32 := rgb 92 96 100
@@ -194,8 +202,39 @@ def buildTube : BaseIO Unit := do
   cyl 0 0.03 0 0.0 0.0 0.01 6 gun (Mat.plain 100 0) false
   bx 0 (-0.12) 0.05 0.013 0.12 0.024 gun (Mat.plain 170 0)
 
+/-- The pier wheel turns as a single rigid mesh. Cabins hang independently. -/
+def buildWheel : BaseIO Unit := do
+  let white := rgb 226 229 218
+  let steel := Mat.plain 105 65
+  let point := fun (t r z : Float) => (⟨r * t.cos, r * t.sin, z⟩ : V3)
+  for i in [0:80] do
+    let a := pi * i.toFloat / 40.0
+    let b := a + pi / 40.0
+    for z in [-1.85, 1.85] do
+      beam (point a radius z) (point b radius z) 0.21 6 white steel
+      beam (point a 28.0 z) (point b 28.0 z) 0.13 6 white steel
+      beam (point a 28.0 z) (point b radius z) 0.086 5 white steel
+      let c := if i % 16 < 8 then rgb 255 67 93 else rgb 255 190 83
+      beam (point a radius (z * 1.12)) (point b radius (z * 1.12)) 0.125 5 c (Mat.glow 22 0)
+      if i % 4 == 0 then
+        beam (point a 1 z) (point a 28 z) 0.12 6 white steel
+        beam (point a 1 (z * 1.11)) (point a 27 (z * 1.11)) 0.067 5 (rgb 81 195 255) (Mat.glow 16 0)
+        beam (point a 3 z) (point (a + pi / 10) 28 z) 0.058 5 white steel
+    if i % 4 == 0 then beam (point a radius (-2)) (point a radius 2) 0.13 6 white steel
+  beam ⟨0,0,-3⟩ ⟨0,0,3⟩ 2.7 24 (rgb 254 166 66) (Mat.glow 23 0)
+
+def buildGondola : BaseIO Unit := do
+  let white := rgb 255 255 255
+  bx 0 (-2.8) 0 1.42 1.05 1.34 white (Mat.plain 80 50)
+  bx 0 (-1.75) 0 1.34 1.22 1.26 0 Mat.glass
+  bx 0 (-0.58) 0 1.5 0.2 1.42 white (Mat.plain 110 0)
+  bx 0 (-0.5) 0 0.16 0.51 0.16 white (Mat.plain 90 80)
+  for z in [-1.29, 1.29] do
+    for x in [-1.31, 0.0, 1.31] do bx x (-1.75) z 0.054 1.2 0.046 white (Mat.plain 100 40)
+    bx 0 (-2.53) (z * 1.05) 1.32 0.09 0.03 (rgb 255 195 80) (Mat.glow 21 0)
+
 def builders : Array (BaseIO Unit) := #[buildOak 3, buildPalm 4, buildPine 5, buildLamp, buildSignal, buildHydrant, buildBench, buildBin, buildCone, buildCrate, buildBarrel,
-  buildRamp, buildBush, buildParasol, buildUnit, buildGem, buildBus, buildPistol, buildRifle, buildTube]
+  buildRamp, buildBush, buildParasol, buildUnit, buildGem, buildBus, buildPistol, buildRifle, buildTube, buildWheel, buildGondola]
 /-- foliage uses the shader with wind and leaf cutouts -/
 def isPlant (k : Nat) : Bool := k ≤ 2 || k == 12
 end Props

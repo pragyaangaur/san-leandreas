@@ -217,8 +217,8 @@ def vehicles (dt : Float) (course : Array V3) : G Unit := do
     -- flames from the exhaust while the turbo burns, and a pop when the gear changes
     if near && c.shape != 8 && !c.dead && (c.burn || c.shift > 0.17 && c.role == 2 && c.rpm > 0.6) then
       let sh := Cars.shapes[c.shape]!
-      for x in [0.45, -0.45] do
-        let p := c.b.p + (x * sh.wid) • c.b.left + (-0.22 : Float) • c.b.up - (c.b.h.z + 0.08) • c.b.fwd
+      for x in [0.57, -0.57] do
+        let p := c.b.p + x • c.b.left + (sh.sill + 0.055 - Phys.comY) • c.b.up - (sh.len * 0.5 + 0.11) • c.b.fwd
         puff { p, v := c.b.v - (3.0 : Float) • c.b.fwd, life := 0.08, r0 := if c.burn then 0.22 else 0.13, r1 := 0.05, c := if c.burn then ⟨1.6, 3.4, 9⟩ else ⟨9, 4.5, 1.2⟩, kind := 1 }
     -- spray on wet roads
     if near && s.wet > 0.5 && c.ground && c.b.v.len > 9.0 && s.tick % 3 == 0 then

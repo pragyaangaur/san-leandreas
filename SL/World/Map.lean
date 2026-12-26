@@ -34,6 +34,9 @@ def district (x z : Float) : District :=
 /-- district names shown on screen -/
 def areaName (x z : Float) : String :=
   if z < -520 then (if x > 150 then "KERNEL HEIGHTS" else "UNIVERSE HILLS")
+  else if (z ≥ 675 && z ≤ 905 && (x - 110).abs ≤ 9) ||
+      (z ≥ 855 && z ≤ 905 && (x - 110).abs ≤ 24) ||
+      (z ≥ 856 && z ≤ 878 && x ≥ 134 && x ≤ 192) then "COERCION PIER"
   else if x > 850 || x < -860 || z > 800 then "THE PACIFIC UNKNOWN"
   else if z > 640 then "COERCION BEACH"
   else match district x z with

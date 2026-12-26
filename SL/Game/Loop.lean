@@ -11,7 +11,7 @@ def setup : G Unit := do
   Menu.load
   modify fun s => { s with
     me := { Person.hero with p := ⟨58.2, Map.G + 0.15, 158.5⟩, yaw := -0.35 }, cyaw := -0.35, cpitch := -0.08, fade := 1.0,
-    v := { (default : R.View) with eye := ⟨60, 5, 140⟩, back := ⟨0, 0, -1⟩, right := ⟨-1, 0, 0⟩, up := ⟨0, 1, 0⟩, fov := 1.02, hour := 16.6, cover := 0.42, grade := (1, 1, 0, 1), scale := 1 } }
+    v := { (default : R.View) with eye := ⟨60, 5, 140⟩, back := ⟨0, 0, -1⟩, right := ⟨-1, 0, 0⟩, up := ⟨0, 1, 0⟩, fov := 1.02, hour := 18.16, cover := 0.42, grade := (1, 1, 0, 1), scale := 1 } }
   let _ ← Crowd.spawnCar 7 ⟨55.1, Map.G, 163⟩ 0 0
   let _ ← Crowd.spawnCar 1 ⟨55.1, Map.G, 178⟩ 0 0
   modify fun s => { s with cars := s.cars.map fun c => { c with col := if c.shape == 7 then ⟨0.86, 0.36, 0.12⟩ else ⟨0.10, 0.45, 0.50⟩ } }
@@ -28,11 +28,11 @@ def weather (dt : Float) : G Unit := modify fun s =>
 
 /-- the camera of the title screen glides over the bay -/
 def tour (dt : Float) : G Unit := modify fun s =>
-  let a := 0.6 + s.time * 0.035
-  let eye : V3 := ⟨110.0 + 560.0 * a.sin, 95.0 + 25.0 * (a * 0.7).sin, 60.0 + 620.0 * a.cos⟩
-  let back := (eye - ⟨110, 40, -40⟩).norm
+  let a := 0.89 + s.time * 0.023
+  let eye : V3 := ⟨95.0 + 454.0 * a.sin, 88.0 + 19.0 * (a * 2.0).sin, -48.0 + 448.0 * a.cos⟩
+  let back := (eye - ⟨20, 62, -42⟩).norm
   let r := (V3.up.cross back).norm
-  { s with v := { s.v with eye, back, right := r, up := back.cross r, fov := 0.95 }, ceye := eye, time := s.time + dt, fade := fmax 0.0 (s.fade - dt * 0.5) }
+  { s with v := { s.v with eye, back, right := r, up := back.cross r, fov := 0.78 }, ceye := eye, time := s.time + dt, fade := fmax 0.0 (s.fade - dt * 0.5) }
 
 /-- one step of the world -/
 def play (i : Input) (dt0 : Float) : G String := do
@@ -109,7 +109,10 @@ def frame (dt0 : Float) : G Unit := do
     let t ← R.mkTargets tw th
     modify fun s => { s with t, v := { s.v with frame := 0 } }
   let s ← get
-  let v := { s.v with time := s.time, dt, frame := s.v.frame + 1, wind := s.time, hour := s.hour, rain := s.rain, wet := s.wet, cover := s.cover, grade := (1.0, 1.0, s.hurt, s.fade) }
+  -- A twilight skyline for the title. A clock jump invalidates both the sky and temporal history.
+  let hour := s.renderHour
+  let frame := if (hour - s.v.hour).abs > 0.35 then 1 else s.v.frame + 1
+  let v := { s.v with time := s.time, dt, frame, wind := s.time, hour, rain := s.rain, wet := s.wet, cover := s.cover, grade := (1.0, 1.0, s.hurt, s.fade) }
   R.frame s.l.gfx s.t st v i.w.toUInt32 i.h.toUInt32
   modify fun s => { s with v }
 end Loop

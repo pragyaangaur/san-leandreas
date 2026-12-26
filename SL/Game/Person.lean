@@ -140,7 +140,9 @@ def draw (s : R.Stage) (p : Ped) (base : Quat) (dt time : Float) : BaseIO Unit :
     let o := t - r.rot j
     R.rows (s.bones + 16 + (row * 40 + k.toUInt32 * 3) * 16) (r.rot ⟨1, 0, 0⟩) (r.rot ⟨0, 1, 0⟩) (r.rot ⟨0, 0, 1⟩) o
   let d := dt * p.v
-  R.add s (R.pedL + p.style.toUInt32) V3.zero V3.zero V3.zero p.p V3.zero p.skin.toFloat p.top.toFloat p.leg.toFloat p.hair.toFloat row.toFloat d.x d.y d.z
+  -- The sign bit of the packed top colour selects Theo’s jacket.
+  let top := if p.role == 4 then -p.top.toFloat else p.top.toFloat
+  R.add s (R.pedL + p.style.toUInt32) V3.zero V3.zero V3.zero p.p V3.zero p.skin.toFloat top p.leg.toFloat p.hair.toFloat row.toFloat d.x d.y d.z
   if p.gun > 0 && p.act != .hands && p.act != .phone && p.act != .sit && p.act != .down && p.act != .cower && !p.swim then
     let r := rots[6]!
     let hand := poss[6]! + r.rot (⟨-0.312, 0.835, 0.045⟩ - Human.joints[6]!)

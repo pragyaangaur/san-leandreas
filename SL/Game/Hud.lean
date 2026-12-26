@@ -474,12 +474,24 @@ def sandbox (s : World) : BaseIO Unit := do
 
 def title (s : World) : BaseIO Unit := do
   let u := c.u
-  let x := 60.0 * u
-  let y := c.h * 0.5
-  label c "SAN" x (y - 30.0 * u) (118.0 * u) 1 white 1 0
-  label c "LEANDREAS" x (y + 72.0 * u) (118.0 * u) 1 gold 1 0
-  if fractF (s.time * 0.8) < 0.75 then label c "CLICK OR PRESS ENTER" (x + 4.0 * u) (y + 130.0 * u) (22.0 * u) 1 white 1 0
-  label c "WASD to move, mouse to look, F to take a car, TAB for the sandbox, P for all controls" (x + 4.0 * u) (y + 162.0 * u) (15.0 * u) 0 white 0.85 0
+  let x := 66.0 * u
+  let y := c.h * 0.50
+  let navy : V3 := ⟨0.018, 0.036, 0.082⟩
+  quad c 0 0 (c.w * 0.7) c.h 0 0 1 1 navy 0.84 5 0 0 0
+  -- A striped sun echoed on the back of the player's jacket.
+  for i in [0:12] do
+    let f := (i.toFloat + 0.5) / 12.0
+    let w := 34.0 * (1.0 - (2.0 * f - 1.0) * (2.0 * f - 1.0)).sqrt
+    box c (x + (35.0 - w) * u) (y + (-148.0 + i.toFloat * 5.6) * u) (w * 2.0 * u) ((5.8 - 2.2 * f) * u) u ⟨1, 0.8 - 0.53 * f, 0.29⟩ 1
+  let word := fun (s : String) (dx dy size : Float) (col : V3) => do
+    for (a,b) in [(-3.0,0.0), (3.0,0.0), (0.0,-3.0), (0.0,3.0), (3.0,7.0)] do
+      text c s (x + (dx + a) * u) (y + (dy + b) * u) (size * u) 1 navy 1
+    text c s (x + dx * u) (y + dy * u) (size * u) 1 col 1
+  word "SAN" 83 (-81) 91 white
+  word "LEANDREAS" 0 30 120 gold
+  box c x (y + 82 * u) (270 * u) (53 * u) (5 * u) white (0.94 + 0.06 * (s.time * 3.0).sin)
+  text c "CLICK OR PRESS ENTER" (x + 20 * u) (y + 117 * u) (23 * u) 1 navy 1
+  label c "WASD  Move     Mouse  Look     F  Enter car     TAB  Sandbox     P  Controls" x (c.h - 50 * u) (17 * u) 0 white 0.93 0
 
 def draw (hint : String) (w h : Float) : G Unit := do
   let s ← get

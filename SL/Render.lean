@@ -101,7 +101,7 @@ namespace R
 structure Stage where
   /-- uniform block -/
   ubo : UInt32
-  /-- per mesh instance lists: 20 props, 8 cars, wheel, helicopter, rotor, blade, 8 people -/
+  /-- per mesh instance lists: 22 props, 8 cars, wheel, helicopter, rotor, blade, 8 people -/
   inst : UInt32
   bones : UInt32
   lamps : UInt32
@@ -111,15 +111,15 @@ structure Stage where
   mats : UInt32
   deriving Inhabited
 
-def lists : UInt32 := 40
+def lists : UInt32 := Props.nProps.toUInt32 + 20
 def listCap : UInt32 := 1500
 def listBytes : UInt32 := 16 + listCap * 128
-def carBase : UInt32 := 20
-def wheelL : UInt32 := 28
-def heliL : UInt32 := 29
-def rotorL : UInt32 := 30
-def bladeL : UInt32 := 31
-def pedL : UInt32 := 32
+def carBase : UInt32 := Props.nProps.toUInt32
+def wheelL : UInt32 := carBase + 8
+def heliL : UInt32 := carBase + 9
+def rotorL : UInt32 := carBase + 10
+def bladeL : UInt32 := carBase + 11
+def pedL : UInt32 := carBase + 12
 
 def mkStage : BaseIO Stage := do
   return { ubo := ← Root.rawAlloc 1024, inst := ← Root.rawAlloc (lists * listBytes), bones := ← Root.rawAlloc (16 + 128 * 40 * 16),
@@ -169,6 +169,23 @@ def rib (s : Stage) (a b w : V3) (c : V3) (al : Float) : BaseIO Unit := do
       put4 (p + 12) (c.x * al) (c.y * al) (c.z * al) k
     q 0 (a - w) al; q 1 (a + w) al; q 2 (b + w) al; q 3 (a - w) al; q 4 (b + w) al; q 5 (b - w) al
     store32 s.ribs (n + 6)
+
+/-- A tapered additive beam. Intensity falls to zero on both sides and at the far end. -/
+def shaft (s : Stage) (a b side : V3) (radius : Float) (col : V3) (power : Float) : BaseIO Unit := do
+  let n ← load32 s.ribs
+  if n + 12 ≥ 40000 then return
+  let vertex := fun (i : UInt32) (p : V3) (k : Float) => do
+    let q := s.ribs + 16 + (n + i) * 28
+    storeF32 q p.x; storeF32 (q + 4) p.y; storeF32 (q + 8) p.z
+    put4 (q + 12) (col.x * k) (col.y * k) (col.z * k) 0
+  for i in [0:2] do
+    let j := i.toUInt32 * 6
+    let w := if i == 0 then side else -side
+    let p := a + (0.55 : Float) • w
+    let q := b + radius • w
+    vertex j a power; vertex (j + 1) p 0; vertex (j + 2) b 0
+    vertex (j + 3) p 0; vertex (j + 4) q 0; vertex (j + 5) b 0
+  store32 s.ribs (n + 12)
 
 /-! ## Creation -/
 
