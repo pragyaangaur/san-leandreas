@@ -71,14 +71,19 @@ variable (a : UInt32)
   s a k y
   return y
 
-/-! Cells: 10 to 29 vehicles, 30 to 49 noise beds, 100 to 129 music, 160 to 174 master and room, 180 to 337 short sounds -/
+/-! Cells: 10 to 29 vehicles, 30 to 49 noise beds, 50 to 79 street and drivetrain, 100 to 129 music, 160 to 174 master and room, 180 to 337 short sounds -/
 
 /-- engine: a few harmonics of the firing rate with a soft edge, and air through the intake -/
-def engine (i0 : UInt32) (freq load vol : Float) : BaseIO Unit := do
+def engine (i0 : UInt32) (freq load vol growl boost shift : Float) : BaseIO Unit := do
   -- revs and gas glide, because a gear change in one step sounds like a fault
   let f ← lp a 16 freq 0.045
   let load ← lp a 17 load 0.03
   let st := f / rate
+  -- Clutch cut, followed by a short burst of air as the throttle closes.
+  let clutch ← lp a 50 shift 0.22
+  let spool ← lp a 51 boost 0.026
+  let vent := fmax (spool - boost) 0.0
+  let body ← lp a 52 growl 0.04
   for i in [0:slice.toNat] do
     let n ← noise a
     -- no engine turns perfectly evenly
@@ -89,21 +94,29 @@ def engine (i0 : UInt32) (freq load vol : Float) : BaseIO Unit := do
     let p2 := 2.0 * v
     let p3 := 3.0 * p
     let x := 0.40 * (← wave a p) + 0.55 * (← wave a v) + 0.22 * (← wave a (p3 - p3.floor)) + 0.20 * (← wave a (p2 - p2.floor)) - (0.07 + 0.20 * load) * saw v st
-    let x := x * (0.7 + 0.7 * load)
+    -- Unequal exhaust pulses for the larger engines, a brighter overtone for the coupe.
+    let bank := pulse p (st * 0.5) 0.38
+    let rasp := (← wave a (3.0 * v)) + 0.48 * (← wave a (5.0 * v))
+    let x := x + load * (0.16 * body * bank + (0.15 - 0.095 * body) * rasp)
+    let x := x * (0.7 + 0.7 * load) * (1.0 - 0.63 * clutch)
     let x := x / (1.0 + 0.6 * x.abs)
     let air ← lp a 15 n 0.09
     let y ← lp a 12 (x + 0.55 * load * air) (0.05 + 0.10 * load)
     let y ← lp a 13 y 0.22
     let vv ← lp a 14 vol 0.0012
-    add a (i0 + i.toUInt32) (y * vv) (y * vv)
+    let turbine ← ph a 53 ((490.0 + 740.0 * spool + 1.9 * f) / rate)
+    let hiss ← lp a 54 n 0.32
+    let valve ← lp a 55 vent 0.005
+    let whine := (← wave a turbine) * spool * 0.044
+    let jet := (hiss - air) * (0.28 * spool + 0.91 * valve)
+    add a (i0 + i.toUInt32) ((y + jet + whine) * vv) ((y + 0.78 * jet + whine) * vv)
 
 /-- beds: wind and rain, tyres, helicopter, siren, city hum -/
-def beds (i0 : UInt32) (wind rain skid chop sir hum sirF : Float) : BaseIO Unit := do
+def beds (i0 : UInt32) (wind rain skid chop sir hum sirF sirPan surf traffic pitch pan : Float) : BaseIO Unit := do
   for i in [0:slice.toNat] do
     let n ← noise a
     let w ← lp a 30 n 0.035
     let w2 ← lp a 31 n 0.30
-    let r := n - w2
     let vw ← lp a 32 wind 0.001; let vr ← lp a 33 rain 0.001; let vk ← lp a 34 skid 0.004; let vc ← lp a 35 chop 0.001; let vs ← lp a 36 sir 0.002; let vh ← lp a 37 hum 0.0005
     -- a screeching tyre is noise in two narrow bands that wander a little
     let wob ← lp a 38 n 0.0015
@@ -124,8 +137,23 @@ def beds (i0 : UInt32) (wind rain skid chop sir hum sirF : Float) : BaseIO Unit 
     let sq ← lp a 44 (sq * 1.5 / (1.0 + 0.7 * sq.abs)) 0.16
     let hm ← lp a 43 w 0.02
     let common := w * 3.4 * vw + sk * vk * 0.30 + ch * vc + hm * 9.0 * vh
-    let x := r * vr * 0.32
-    add a (i0 + i.toUInt32) (common + x + sq * vs * 0.85) (common + w2 * vr * 0.32 + sq * vs)
+    -- Independent spray on each side and a slower, low-passed wave wash.
+    let nr ← noise a
+    let right ← lp a 56 nr 0.30
+    let swell ← lp a 57 nr 0.035
+    let wash ← lp a 58 surf 0.0006
+    let leftBed := (w2 - w) * vr * 0.35 + (w * 2.3 + w2 * 0.44) * wash
+    let rightBed := (right - swell) * vr * 0.35 + (swell * 2.3 + right * 0.44) * wash
+    -- Pan is smoothed per sample so the closest car can change without a click.
+    let side ← lp a 59 pan 0.0008
+    let police ← lp a 60 sirPan 0.0008
+    let mot ← lp a 61 traffic 0.0008
+    let hz ← lp a 62 pitch 0.0009
+    let rev ← ph a 63 (hz / rate)
+    let passBy := mot * (0.45 * (← wave a rev) + 0.19 * (← wave a (2.0 * rev)) + w2 - w)
+    let left := common + leftBed + passBy * (1.0 - side) + sq * vs * (1.0 - police)
+    let right := common + rightBed + passBy * (1.0 + side) + sq * vs * (1.0 + police)
+    add a (i0 + i.toUInt32) left right
 
 /-- length of each short sound in seconds, and the shortest pause before it may start again -/
 def lengths : Array Float := #[0.75, 3.0, 0.8, 0.7, 1.7, 0.3, 0.14, 0.3, 0.6, 1.6, 4.5, 0.06]
@@ -198,7 +226,11 @@ def event (i0 c : UInt32) : BaseIO Unit := do
         pure (2.3 * l * ((-(t * 42.0)).exp * sat (t * 500.0) + 0.55 * (-(u * 55.0)).exp * sat (u * 700.0)))
       | 6 => do
         let l ← lp a (c + 4) n (0.055 + 0.03 * pit)
-        pure (2.2 * l * (-(t * 48.0)).exp * sat (t * 260.0))
+        let heel := (← wave a (pit * t * 115.0)) * 0.27
+        let toe := fmax 0.0 (t - 0.051)
+        let scuff ← lp a (c + 5) n 0.26
+        pure ((1.8 * l + heel) * (-(t * 48.0)).exp * sat (t * 260.0) +
+          0.43 * scuff * (-(toe * 56.0)).exp * sat (toe * 320.0))
       | 7 => do
         let l ← lp a (c + 4) n 0.075
         let p := pit * (78.0 * t + 0.7 * (1.0 - (-(t * 40.0)).exp))
@@ -360,24 +392,54 @@ def run : G Unit := do
   let still := w.menu ≥ 2 || !w.started
   let v := w.me.v.len
   let me := w.me.p
-  let sirens := w.cars.foldl (init := 0.0) fun m c => if c.role == 3 && !c.dead && w.heat ≥ 1.0 then fmax m (sat (1.1 - c.b.p.dist me / 130.0)) else m
   let chopD := match w.chop with | some (p, _, _) => sat (1.3 - p.dist me / 160.0) | none => 0.0
-  -- other cars are heard as a soft hum of traffic
-  let near := w.cars.foldl (init := 0.0) fun m c => if c.role == 1 || c.role == 3 || c.role == 4 then m + sat (1.0 - c.b.p.dist me / 55.0) * (0.3 + 0.03 * c.b.v.len) else m
+  let mut near := 0.0
+  let mut sirens := 0.0
+  let mut sirPan := 0.0
+  let mut sirDoppler := 1.0
+  let mut traffic := 0.0
+  let mut pitch := 80.0
+  let mut pan := 0.0
+  for c in w.cars do
+    if c.id != w.inCar && !c.dead && (c.role == 1 || c.role == 3 || c.role == 4) then
+      let delta := c.b.p - me
+      let d := delta.len
+      if d < 145.0 then
+        let ray := delta.norm
+        let side := (ray.dot w.v.right) * 0.68
+        let radial := (c.b.v - w.me.v).dot ray
+        let doppler := 343.0 / (343.0 + clampF radial (-70) 70)
+        let speed := c.b.v.len
+        let level := sat (1.0 - d / 40.0) * sat (speed / 13.0)
+        near := near + sat (1.0 - d / 55.0) * (0.3 + 0.03 * speed)
+        if level > traffic then
+          traffic := level
+          pitch := (63.0 + 3.6 * speed) * doppler
+          pan := side
+        if c.role == 3 && w.heat ≥ 1.0 && sat (1.1 - d / 130.0) > sirens then
+          sirens := sat (1.1 - d / 130.0)
+          sirPan := side
+          sirDoppler := doppler
+  let beach := sat (1.0 - (me.z - 762.0).abs / 148.0) * sat ((845.0 - me.x.abs) / 85.0)
   let inCity := if Map.inCity me.x me.z then 1.0 else 0.4
   for k in [0:10] do
     let i0 := k.toUInt32 * slice
     match car with
     | some c =>
-      if c.shape == 8 then engine a i0 (60.0 + 40.0 * c.rpm) 0.2 (if still then 0.0 else 0.12)
-      else engine a i0 (#[34.0, 44.0, 32.0, 32.0, 30.0, 40.0, 34.0, 30.0][c.shape]! * (0.9 + 3.6 * c.rpm)) (sat (0.25 + 0.75 * c.d.gas.abs)) (if still || c.dead then 0.0 else 0.15 + 0.10 * c.d.gas.abs)
-    | none => engine a i0 40 0 0
+      if c.shape == 8 then engine a i0 (60.0 + 40.0 * c.rpm) 0.2 (if still then 0.0 else 0.12) 0 0 0
+      else
+        engine a i0 (#[34.0, 44.0, 32.0, 32.0, 30.0, 40.0, 34.0, 30.0][c.shape]! * (0.9 + 3.6 * c.rpm)) (sat (0.25 + 0.75 * c.d.gas.abs)) (if still || c.dead then 0.0 else 0.15 + 0.10 * c.d.gas.abs)
+          (if c.shape == 7 || c.shape == 3 then 1.0 else if c.shape == 1 then 0.0 else 0.45)
+          (if c.burn then 1 else 0) (if c.shift > 0.0 then 1 else 0)
+    | none => engine a i0 40 0 0 0 0 0
     let isHeli := car.elim false (·.shape == 8)
     let skid := car.elim 0.0 fun c => if c.shape == 8 || !c.ground then 0.0 else sat ((c.slip - 0.25) * 1.5) * sat (v * 0.15) * (1.0 - 0.7 * w.wet)
     let tt := w.time + k.toFloat * 0.00333
     let q := (tt * 0.55).sin
     beds a i0 (if still then 0.02 else 0.03 + sat (v / 60.0) * 0.42) (w.rain * 0.8) (if still then 0.0 else skid) (if still then 0.0 else fmax (chopD * 0.7) (if isHeli then 0.6 else 0.0))
-      (if still then 0.0 else sirens * 0.10) (inCity * (0.05 + 0.06 * fmin near 2.0)) (690.0 + 250.0 * q)
+      (if still then 0.0 else sirens * 0.085) (inCity * (0.05 + 0.06 * fmin near 2.0)) ((690.0 + 250.0 * q) * sirDoppler)
+      sirPan (beach * (0.115 + 0.052 * (tt * 1.17).sin + 0.028 * (tt * 1.74).sin))
+      (if still then 0.0 else traffic * 0.095) pitch pan
     for v in [0:voices] do event a i0 (voice0 + v.toUInt32 * 8)
     reverb a i0 (if Map.inCity me.x me.z then 0.74 else 0.55)
     let on := w.radio > 0 && (car.isSome || !w.started)
