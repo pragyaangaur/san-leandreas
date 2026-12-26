@@ -154,6 +154,16 @@ const sleep = () => new Promise(r => setTimeout(r));
     for (let i = 0; i < fs.length; i++) { await fs[i](); ex.frame(1e-4); g.drawImage(canvas, (i % cols) * w, Math.floor(i / cols) * h, w, h); }
     await fetch('/' + n + '.jpg', { method: 'POST', body: await new Promise(r => c.toBlob(r, 'image/jpeg', .9)) }); return n; };
   window.look = (x, y) => { mdx += x; mdy += y; };
-  const tick = t => { requestAnimationFrame(tick); if (hold) return; const dt = Math.min(0.1, (t - last) / 1000); last = t; const a = performance.now(); ex.frame(dt); const b = performance.now(); stats.cpu += (b - a - stats.cpu) * .05; stats.ms += (dt * 1000 - stats.ms) * .05; stats.n++; };
+  const tick = t => {
+    requestAnimationFrame(tick);
+    if (hold) return;
+    const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
+    last = t;
+    const a = performance.now(), elapsed = ex.tick(dt);
+    if (!elapsed) return;
+    stats.cpu += (performance.now() - a - stats.cpu) * .05;
+    stats.ms += (elapsed * 1000 - stats.ms) * .05;
+    stats.n++;
+  };
   requestAnimationFrame(tick);
 })().catch(e => { console.error(e); fail(String(e)); });
