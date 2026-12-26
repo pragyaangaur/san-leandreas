@@ -3,6 +3,9 @@ import SL.Shaders.Common
 set_option linter.constructorNameAsVariable false
 namespace Sh
 
+/-- The shadow caster switches to the moon at dusk. Scattering still needs the sun. -/
+def solar : E .v3 := vec3 (fr "uJit" : E .v4).z (fr "uSunCol" : E .v4).w (fr "uJit" : E .v4).w
+
 def raySphere : Fn3 .v3 .v3 .f .v2 := fn3 "raySphere" fun o d r => do
   let b ← v <| dot o d
   let c ← v <| dot o o - r * r
@@ -66,12 +69,17 @@ def skyFS : Sh Unit := do
   let d ← v <| normalize (domeDir uv)
   d.y ≔ max d.y 0.003
   d ≔ normalize d
-  let s ← v sunDir
+  let s ← v solar
   let col ← v <| atmosphere d s
   -- night: a faint blue base, the glow of the city and the moon's halo
   let moon ← v <| normalize (vec3 (-s.x) (max (-s.y) 0.25) (-s.z + 0.35))
   let md ← v <| max (dot d moon) 0
   let nightCol ← v <| vec3 0.0055 0.0085 0.018 * (1.0 + 1.5 * (1.0 - d.y)) + vec3 0.075 0.042 0.024 * exp ((-7.0) * d.y) + vec3 0.02 0.024 0.03 * pow md 24
+  let dusk ← v <| smooth 0.41 0.02 s.y * (1.0 - night)
+  let belt ← v <| exp ((-4.0) * d.y)
+  -- A rose band opposite the sun, fading through violet into the zenith.
+  col ≔ mix col (col * vec3 1.06 0.65 0.73 + vec3 0.35 0.051 0.095 * belt) dusk
+  col *≔ mix (vec3 1 1 1) (vec3 0.55 0.91 1.18) (smooth 0.06 0.46 d.y)
   col +≔ nightCol * night
   -- clouds between 900 and 2300 metres
   let o ← v <| vec3 (uCamXZ.x) 0 (uCamXZ.y)
@@ -84,8 +92,8 @@ def skyFS : Sh Unit := do
   let j ← v <| hash21 (fragCoord.xy + frameNo)
   let mu ← v <| dot d s
   let phase ← v <| 0.22 + 0.9 * pow (max mu 0) 10 + 0.45 * pow (max mu 0) 3
-  let sunL ← v <| sunCol * 0.24
-  let ambL ← v <| atmosphere (vec3 0.05 0.95 0.1) s * 1.1 + nightCol * night * 1.6
+  let sunL ← v <| sunCol * vec3 1 0.87 0.85 * 0.27
+  let ambL ← v <| atmosphere (vec3 0.05 0.95 0.1) s * vec3 0.86 0.99 1.22 + nightCol * night * 1.6
   forN 26 fun i => do
     let t ← v <| t0 + (toF i + j) * ds
     let p ← v <| o + d * t
@@ -117,12 +125,12 @@ where
 /-- Shows the dome behind the world, with sharp sun, moon and stars that the dome is too coarse for. -/
 def skyLook : Fn1 .v3 .v3 := fn1 "skyLook" fun d => do
   let c ← v <| texL tDome (domeUV d) 0
-  let mu ← v <| dot d sunDir
+  let mu ← v <| dot d solar
   let col ← v c.xyz
   let up ← v <| smooth (-0.01) 0.02 d.y
   col +≔ sunCol * (smooth 0.99988 0.99996 mu * 60.0 + pow (max mu 0) 900 * 0.5) * (pow (max c.w 0) 3 * up)
   iff (night >. 0.02) do
-    let moon ← v <| normalize (vec3 (-sunDir.x) (max (-sunDir.y) 0.25) (-sunDir.z + 0.35))
+    let moon ← v <| normalize (vec3 (-solar.x) (max (-solar.y) 0.25) (-solar.z + 0.35))
     let mm ← v <| dot d moon
     let disc ← v <| smooth 0.99984 0.99990 mm
     let tex ← v <| 0.75 + 0.5 * noise2 (d.xz * 260.0)

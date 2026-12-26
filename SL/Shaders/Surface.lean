@@ -244,10 +244,12 @@ def facade (s : Surf) (V : E .v3) (dist : E .f) : Sh Unit := do
     -- blinds and curtains
     let bl ← v <| step (1.0 - 0.75 * fract (h * 41.0) * step 0.45 (fract (h * 17.0))) f.y
     inn ≔ mix inn (vec3 0.7 0.66 0.58 * (ambCol * 0.22 + on * 0.55)) (bl * 0.85)
-    emi ≔ inn * glass
+    let temperature ← v (hash21 (vec2 (floor (id.x / 4.0)) (id.y + seed * 41.0)))
+    let lamp ← v (mix (vec3 1.35 0.68 0.32) (vec3 0.52 0.99 1.38) (smooth 0.48 0.87 temperature))
+    emi ≔ inn * glass * mix (vec3 0.74 0.88 1) (lamp * (0.54 + 0.8 * h)) on
     -- each pane leans a little, which breaks up the reflection
     gN ≔ normalize (s.n + (T * (h - 0.5) + vec3 0 1 0 * (fract (h * 7.3) - 0.5)) * 0.022)
-  let tint ← v <| mix (vec3 0.1 0.12 0.14) (mix (vec3 0.2 0.32 0.4) (vec3 0.42 0.36 0.28) (step 0.7 (fract (seed * 13.0)))) (toF (sel (is 0 ||. (is 3 ||. is 7)) (1 : E .f) 0))
+  let tint ← v <| mix (vec3 0.1 0.12 0.14) (mix (vec3 0.095 0.26 0.35) (vec3 0.42 0.36 0.28) (step 0.7 (fract (seed * 13.0)))) (toF (sel (is 0 ||. (is 3 ||. is 7)) (1 : E .f) 0))
   s.n ≔ normalize (mix (bump s.n (hgt - 0.05 * win * (1.0 - far)) vW) gN glass)
   s.alb ≔ mix (mix wall (vec3 0.16 0.16 0.17) frame) tint glass
   s.rough ≔ mix (0.82 : E .f) 0.06 glass
@@ -261,7 +263,7 @@ def road (s : Surf) (dist : E .f) : Sh Unit := do
   let w ← v vW.xz
   let g ← v <| fbm2 (w * 0.6)
   let grain ← v <| noise2 (w * 38.0) * smooth 60 5 dist
-  let a ← v <| vec3 0.062 0.063 0.067 * (0.75 + 0.5 * g + 0.4 * (grain - 0.5))
+  let a ← v <| vec3 0.046 0.050 0.059 * (0.75 + 0.5 * g + 0.4 * (grain - 0.5))
   -- darker wheel tracks, patches and cracks
   let lane ← v <| fract (abs m.x / 3.5)
   a *≔ 1.0 - 0.18 * (band 0.18 0.34 lane + band 0.66 0.82 lane) * step kind 1.5
@@ -290,10 +292,23 @@ def road (s : Surf) (dist : E .f) : Sh Unit := do
     -- runway
     white ≔ band 0.0 0.5 (abs m.x) * band 0 0.6 (fract (m.y / 50.0)) + band (hw - 1.6) (hw - 0.8) (abs m.x)
     a ≔ a * 1.25
+  -- Drain channels and slotted covers follow the edge of each city street.
+  iff (kind ==. 1) do
+    let edge ← v (hw - abs m.x)
+    let gutter ← v (band 0 0.33 edge)
+    let slot ← v (mod (m.y + 6.0) 18.0)
+    let drain ← v (band 0.035 0.32 edge * band 0.0 0.7 slot)
+    a ≔ mix a (vec3 0.16 0.155 0.15 * (0.54 + grain * 0.7)) gutter
+    a ≔ mix a (vec3 0.038 0.04 0.046 * (1.0 - 0.85 * lineAt 0.6 (slot * 15.0))) drain
+    a *≔ 0.62 + 0.38 * smooth 0.0 0.64 edge
+    -- Recessed utility covers in the inner lane
+    let r ← v (length (vec2 (m.x - 2.45) (mod (m.y + 14.0) 38.0 - 19.0)))
+    let iron ← v (0.033 + 0.018 * lineAt 0.23 (r * 16.0) + 0.024 * band 0.29 0.32 r)
+    a ≔ mix a (vec3 0.85 0.97 1.0 * iron) (1.0 - aaStep 0.35 r)
   a ≔ mix a (vec3 0.62 0.62 0.6) (sat white * wear)
   a ≔ mix a (vec3 0.6 0.4 0.06) (sat yel * wear)
   s.alb ≔ a
-  let rr ← v <| 0.88 - 0.12 * sat (white + yel)
+  let rr ← v <| 0.69 + 0.19 * (g - 0.5) - 0.16 * sat (white + yel)
   -- puddles collect where the ground noise is low
   let pud ← v <| smooth 0.52 0.36 (fbm2 (w * 0.16 + 11.0)) * wet
   s.rough ≔ mix (mix rr 0.42 (wet * 0.85)) 0.03 pud
@@ -315,14 +330,18 @@ def ground (s : Surf) (dist : E .f) : Sh Unit := do
   let hills ← v <| smooth 9 40 vW.y
   let c ← v <| mix grass dry (hills * smooth 0.3 0.62 (n1 + 0.2 * n2))
   c ≔ mix c rock (smooth 0.18 0.34 (slope + (n2 - 0.5) * 0.12))
-  let sd ← v <| max (smooth 3.1 2.2 (vW.y + (n2 - 0.5) * 0.8)) vCol.x
+  -- Terrain encodes the beach in red. Lawn meshes carry a full RGB tint.
+  let lawn ← v (step 0.1 vCol.y)
+  let sd ← v <| max (smooth 3.1 2.2 (vW.y + (n2 - 0.5) * 0.8)) vCol.x * (1.0 - lawn)
+  let mow ← v (sin (w.x * 0.88 + w.y * 0.36))
+  c ≔ mix c (grass * vec3 0.69 0.99 1.36 * (0.9 + 0.08 * mow)) lawn
   c ≔ mix c sand sd
   -- wet sand by the shore
   let shore ← v <| smooth 0.9 0.15 vW.y
   s.alb ≔ c * (1.0 - 0.45 * shore) * (1.0 - 0.3 * wet)
   s.rough ≔ mix (0.95 : E .f) 0.35 (max shore (wet * 0.5))
   s.trans ≔ (1.0 - sd) * 0.35
-  let hh ← v <| (n2 * 0.09 + fine * 0.02 + blade * 0.03) * smooth 120 10 dist + sd * 0.012 * sin (w.x * 3.0 + w.y * 7.0 + n2 * 9.0) * smooth 50 6 dist
+  let hh ← v <| (n2 * 0.045 + fine * 0.007 + blade * 0.006) * smooth 120 10 dist + sd * 0.012 * sin (w.x * 3.0 + w.y * 7.0 + n2 * 9.0) * smooth 50 6 dist
   s.n ≔ bump s.n hh vW
 
 def shop (s : Surf) (V : E .v3) : Sh Unit := do
@@ -496,7 +515,7 @@ def surfFS (k : Kind) : Sh Unit := do
     ifel (is mGlow) (do
       s.emi ≔ s.alb * vIPar.z
       s.alb ≔ s.alb * 0.6) do
-      s.alb *≔ vICol.xyz
+      iff (not (is mChrome)) do s.alb *≔ vICol.xyz
       shared s is dist
   | .ped => do
     -- iCol packs four colours: skin, top, bottom and hair or shoes
@@ -561,6 +580,18 @@ def surfFS (k : Kind) : Sh Unit := do
       let ck ← v <| 0.5 * smooth 0.30 0.36 (abs (fract (L.y * 13.0) - 0.5) * 2.0) + 0.5 * smooth 0.30 0.36 (abs (fract (L.x * 13.0) - 0.5) * 2.0)
       let pr ← v <| smooth 0.052 0.049 (length ((L.xy - vec2 0 1.27) * vec2 1.0 1.25)) * step 0.05 L.z
       cloth ≔ sel (id <. 0.24) (mix tp (tp * 0.25 + 0.42) st) (sel (id <. 0.40) (tp * (0.45 + 0.75 * ck)) (sel (id <. 0.62) (mix tp (vec3 0.75 0.72 0.66) (pr * 0.85)) tp))
+    -- The player's jacket has a striped sunset and a dark mountain silhouette.
+    iff (vICol.y ==. 14839870) do
+      let hem ← v (smooth 0.96 1.04 L.y * smooth 1.52 1.46 L.y)
+      let trim ← v (band 1.254 1.272 L.y * step 0.19 ax + band 0.964 0.98 L.y)
+      cloth ≔ mix (vec3 0.022 0.041 0.071) (vec3 0.034 0.066 0.093) hem
+      cloth ≔ mix cloth (vec3 1 0.43 0.095) (sat trim)
+      let q ← v ((L.xy - vec2 0 1.292) / 0.132)
+      let disk ← v (smooth 1.01 0.95 (length q) * step 0.025 (-L.z))
+      let ridge ← v (0.26 - 1.35 * abs (q.x + 0.28))
+      let hill ← v (max ridge (0.04 - abs (q.x - 0.48)))
+      let print ← v (mix (vec3 0.98 0.064 0.042) (vec3 1 0.68 0.14) (sat (q.y + 0.18)))
+      cloth ≔ mix cloth print (disk * smooth (hill - 0.03) hill q.y * (1.0 - lineAt 0.19 (q.y * 6.0)))
     iff (is' 9) do
       let q ← v <| L.xy * 15.0 + vec2 0 (L.z * 9.0)
       cloth ≔ mix tp (tp * 0.3 + vec3 0.5 0.46 0.40) (smooth 0.20 0.16 (length (fract q - 0.5)))

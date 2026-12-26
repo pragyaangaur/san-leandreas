@@ -115,12 +115,13 @@ def ssr : Fn3 .v3 .v3 .f .v4 := fn3 "ssr" fun p r j => do
 
 /-- Haze: the air takes on the colour of the horizon behind it. -/
 def haze : Fn3 .v3 .v3 .f .v3 := fn3 "haze" fun c d l => do
-  let dens ← v <| 0.00016 + 0.0011 * rain + 0.0001 * cover
+  let dens ← v <| 0.00052 + 0.00135 * rain + 0.00021 * cover
   let hy ← v <| max camPos.y 0 / 260.0
   let k ← v <| d.y * l / 260.0
   let f ← v <| dens * l * exp (-hy) * sel (abs k <. 0.001) (1 : E .f) ((1.0 - exp (-k)) / k)
   let sky ← v (dome (normalize (vec3 d.x (max d.y 0.04) d.z)) 4).xyz
-  return mix c sky (1.0 - exp (-f))
+  let air ← v <| mix (sky * vec3 0.68 0.78 0.94) (vec3 0.036 0.065 0.129) night
+  return mix c air (1.0 - exp (-f * smooth 0 92 l))
 
 def lightFS : Sh Unit := do
   let d ← v (texL tDepth uv 0).x
@@ -161,11 +162,12 @@ def lightFS : Sh Unit := do
     let up ← v <| normalize (n + vec3 0 0.35 0)
     let irr ← v <| (texL tDome (domeUV up) 6.5).xyz * 0.62 + (texL tDome (domeUV (vec3 0 1 0)) 8).xyz * 0.5
     -- eyes adapt to the blue of the sky, so part of it is taken out
-    irr ≔ mix irr (spl (lum irr)) 0.42
+    irr ≔ mix irr (spl (lum irr)) 0.27
     let bounce ← v <| (sunCol * max sunDir.y 0 * 0.055 * (1.0 - cover * 0.5) + ambCol * 0.2) * vec3 1 0.92 0.82
     let amb ← v <| mix bounce irr (sat (n.y * 0.5 + 0.58))
     let multi ← v <| mix (spl ao) (spl (sqrt ao)) 0.3 * mix (vec3 1 1 1) (alb * 0.5 + 0.7) (1.0 - ao)
-    col +≔ diff * amb * multi
+    -- Keep contact shadows visible in the fill from the sky.
+    col +≔ diff * amb * multi * (0.68 + 0.19 * ao + 0.16 * night)
     -- reflections
     let r ← v (reflect dir n)
     let es ← v (envSpec r rough p.y)

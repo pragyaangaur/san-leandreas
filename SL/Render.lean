@@ -392,12 +392,12 @@ def frame (g : Gfx) (t : Targets) (s : Stage) (v : View) (scrW scrH : UInt32) : 
   let q := U 9
   put4 q v.eye.x v.eye.y v.eye.z v.time
   put4 (q + 16) light.x light.y light.z nightK
-  put4 (q + 32) sunC.x sunC.y sunC.z 0
+  put4 (q + 32) sunC.x sunC.y sunC.z sun.y
   put4 (q + 48) w h (1.0 / w) (1.0 / h)
   put4 (q + 64) near far v.frame.toFloat v.dt
   put4 (q + 80) v.rain v.wet v.cover v.wind
   put4 (q + 96) splits[0]! splits[1]! splits[2]! splits[3]!
-  put4 (q + 112) jx jy 0 0
+  put4 (q + 112) jx jy sun.x sun.z
   put4 (q + 128) amb.x amb.y amb.z 0
   put4 (q + 144) v.player.x v.player.y v.player.z 0
   GL.ubo u (64 * 9 + 160)
