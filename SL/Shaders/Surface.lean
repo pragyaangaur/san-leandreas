@@ -85,6 +85,8 @@ def place (k : Kind) : Sh (E .v3 × E .v3 × E .v3) := do
   | .ped => do
     let row ← v iPar.x
     let q ← v <| v3w aPos 1
+    let jaw ← v <| smooth 1.617 1.59 aPos.y * smooth 1.535 1.575 aPos.y * smooth 0.0 0.07 aPos.z
+    q.y -≔ 0.012 * iR0.x * jaw
     let nq ← v <| v3w aNrm.xyz 0
     let wt ← v <| aMat.w / 255.0
     let w ← v <| mix (bonePt row aMat.y q) (bonePt row aMat.z q) wt
@@ -101,6 +103,7 @@ def surfVS (k : Kind) : Sh Unit := do
   if k != .static then
     fOut .v4 "vICol" ≔ iCol
     fOut .v4 "vIPar" ≔ iPar
+  if k == .ped then fOut .v3 "vAct" ≔ vec3 iR0.x iR1.x iR2.x
   if k == .inst || k == .ped then vOut .v3 "vLoc" ≔ aPos
   let c ← v <| uVP * v3w w 1
   glPosition ≔ c
@@ -519,6 +522,7 @@ def surfFS (k : Kind) : Sh Unit := do
       shared s is dist
   | .ped => do
     -- iCol packs four colours: skin, top, bottom and hair or shoes
+    let act := fIn .v3 "vAct"
     let r0 ← v vMat.x
     let bone ← v vMat.y
     let unpack (x : E .f) : E .v3 := vec3 (floor (x / 65536.0)) (floor (mod x 65536 / 256.0)) (mod x 256) / 255.0
@@ -625,13 +629,18 @@ def surfFS (k : Kind) : Sh Unit := do
     -- face: eyes with lids, brows, lips
     iff (skin >. 0.5 &&. (L.y >. 1.57 &&. (L.z >. 0.045))) do
       let e ← v <| vec2 (ax - 0.0315) (L.y - 1.6765)
-      let lid ← v <| 0.0072 - e.x * e.x * 26.0 + e.x * 0.05
+      let blink ← v <| smooth 0.019 0.004 (abs (fract (time * 0.275 + act.y) - 0.5))
+      let lid ← v <| (0.0054 - e.x * e.x * 22.0 + e.x * 0.058) * (1.0 - blink)
       let eye ← v <| smooth 0.0009 (-0.0009) (abs e.y - lid) * smooth 0.0160 0.0145 (abs e.x)
       let ir ← v <| length (e - vec2 (-0.0008) 0.0006)
+      let shadow ← v <| smooth 0.023 0 (length (e * vec2 0.67 1.0))
+      s.alb *≔ 1.0 - 0.51 * shadow - 0.15 * smooth 0.03 0.004 (length (e - vec2 0.018 0.008))
       let irisC ← v <| mix (vec3 0.10 0.05 0.02) (sel (id >. 0.6) (vec3 0.07 0.13 0.16) (vec3 0.09 0.11 0.04)) (step 0.45 id)
-      let ball ← v <| mix (vec3 0.62 0.60 0.58) irisC (smooth 0.0068 0.0060 ir)
+      let ball ← v <| mix (vec3 0.41 0.385 0.355) irisC (smooth 0.0068 0.0060 ir)
       ball ≔ mix ball (0.004 : E .v3) (smooth 0.0032 0.0026 ir)
       s.alb ≔ mix s.alb ball eye
+      let catchLight ← v (smooth 0.002 0.0004 (length (e - vec2 0.001 0.0019)))
+      s.emi +≔ vec3 0.75 0.92 1 * (catchLight * eye * (1.0 - blink))
       s.rough ≔ mix s.rough 0.12 eye
       let lash ← v <| smooth 0.0016 0.0004 (abs (e.y - lid)) * smooth 0.0185 0.0150 (abs e.x)
       s.alb ≔ mix s.alb (vec3 0.012 0.008 0.007) (lash * (0.65 + 0.3 * fem))
@@ -640,7 +649,7 @@ def surfFS (k : Kind) : Sh Unit := do
       let by' ← v <| L.y - 1.6985 + 9.0 * (ax - 0.036) * (ax - 0.036) - 0.05 * (ax - 0.03)
       let brow ← v <| smooth (0.0042 - 0.0016 * fem) 0.0014 (abs by') * band 0.013 0.051 ax * (0.65 + 0.5 * hn)
       s.alb ≔ mix s.alb (hr * 0.7) (sat brow * 0.9)
-      let lp ← v <| L.y - 1.6105
+      let lp ← v <| L.y - 1.6105 - 0.0017 * smooth 0.011 0.021 ax
       let w ← v <| 0.0245 - 0.002 * fem
       let up' ← v <| 0.0062 * (1.0 - (ax / w) * (ax / w)) + 0.0012 * smooth 0.0 0.008 ax
       let lips ← v <| smooth 0.0010 (-0.0010) (max (lp - up') (-lp - 0.0080 * (1.0 - (ax / w) * (ax / w))))  * smooth w (w - 0.002) ax
@@ -648,8 +657,54 @@ def surfFS (k : Kind) : Sh Unit := do
       s.rough ≔ mix s.rough 0.34 lips
       s.alb *≔ 1.0 - 0.65 * smooth 0.0013 0.0002 (abs lp) * smooth w (w - 0.004) ax
       s.alb *≔ 1.0 - 0.6 * smooth 0.0050 0.0030 (length (vec2 (ax - 0.0085) (L.y - 1.6345)))
+      let aperture ← v ((0.0011 + 0.0043 * act.x) * smooth 0.019 0.003 ax)
+      s.alb ≔ mix s.alb (vec3 0.044 0.009 0.012) (smooth (aperture + 0.0005) aperture (abs lp) * lips)
+      let cheek ← v (length (vec2 ((ax - 0.047) * 0.7) ((L.y - 1.644) * 1.15)))
+      let pores ← v (noise3 (L * 530.0))
+      let freckle ← v (smooth 0.78 0.90 pores * smooth 0.032 0.014 cheek)
+      s.alb *≔ vec3 1.04 0.96 0.94 * (1.0 - 0.33 * freckle)
       -- a shadow of stubble on some men
       s.alb *≔ 1.0 - (1.0 - fem) * step 0.5 id * 0.26 * smooth 1.632 1.618 L.y * (1.0 - lips)
+    -- Garment surfaces and hard fittings are independent of the underlying body.
+    iff (r0 >. 10.5) do
+      s.trans ≔ (0 : E .f)
+      s.emi ≔ (0 : E .v3)
+      s.n ≔ n0
+      s.alb ≔ vCol.xyz * vCol.xyz
+      s.rough ≔ (0.63 : E .f)
+      iff (is' 12 ||. is' 15) do
+        s.metal ≔ (0.89 : E .f)
+        s.rough ≔ sel (is' 15) (0.055 : E .f) 0.21
+      iff (is' 15) do
+        let stripe ← v (smooth 0.008 0.0 (abs (L.y - 1.678 - L.x * 0.085)))
+        s.alb ≔ mix (vec3 0.018 0.027 0.06) (vec3 0.08 0.25 0.29) (smooth 1.654 1.698 L.y)
+        s.emi ≔ vec3 0.25 0.51 0.65 * (0.073 * stripe)
+      iff (is' 13) do s.emi ≔ s.alb * (0.47 + 1.1 * night)
+      iff (is' 14) do
+        s.alb ≔ hairC * (0.62 + 0.46 * vCol.x)
+        s.rough ≔ (0.55 : E .f)
+        s.n ≔ bump s.n (strand * 0.00085 * fine) vW
+      iff (is' 17) do s.alb ≔ lg * 0.69
+      iff (is' 16) do
+        let panel ← v (smooth 0.003 0 (abs (L.y - 1.376 + ax * 0.23)))
+        let front ← v (step 0.04 L.z * step ax 0.18)
+        let zip ← v (smooth 0.009 0.006 ax * front)
+        let teeth ← v (lineAt 0.47 (L.y * 141.0))
+        let yoke ← v (smooth 1.389 1.397 (L.y + ax * 0.19))
+        let shield ← v (band 0.062 0.151 L.x * band 1.29 1.344 L.y * front)
+        let thread ← v (noise3 (L * vec3 270 400 290))
+        let dye ← v (sel (vICol.y <. 0) cloth tp)
+        s.alb ≔ mix dye (vec3 0.023 0.035 0.058) (0.81 * yoke)
+        s.alb ≔ mix s.alb (vec3 0.024 0.026 0.038 + 0.19 * teeth) zip
+        s.alb ≔ mix s.alb (vec3 0.83 0.89 0.95 * (0.19 + 0.81 * lineAt 0.42 (L.x * 81.0))) shield
+        s.alb *≔ (1.0 - panel * 0.65) * (0.89 + 0.22 * thread)
+        s.n ≔ bump n0 (fold * 0.62 - panel * 0.002 + thread * 0.00054 * fine) vW
+        s.rough ≔ mix (0.52 : E .f) 0.29 yoke
+        s.metal ≔ zip * 0.65
+        s.emi ≔ dye * (0.072 + night * 0.11)
+    -- A grazing sheen on hair, skin and textiles separates the silhouette from the street.
+    let edge ← v (pow (1.0 - sat (dot n0 V)) 3)
+    s.emi +≔ mix (vec3 0.10 0.23 0.32) (vec3 0.56 0.23 0.091) (smooth (-0.4) 0.5 (dot n0 sunDir)) * (edge * fine * (0.22 + 0.28 * night))
   -- write the geometry buffer
   outp 0 .v4 "g0" ≔ v3w (sqrt (sat s.alb)) s.trans
   outp 1 .v4 "g1" ≔ v22 (octE s.n) (vec2 (clamp s.rough 0.03 1) s.metal)

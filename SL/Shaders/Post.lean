@@ -117,6 +117,24 @@ def finalFS : Sh Unit := do
   let e ← v (0.75 / sz)
   let bl ← v <| ((texL t0 (uv + vec2 e.x 0) 0).xyz + (texL t0 (uv - vec2 e.x 0) 0).xyz + (texL t0 (uv + vec2 0 e.y) 0).xyz + (texL t0 (uv - vec2 0 e.y) 0).xyz) * 0.25
   c ≔ max (c + clamp (c - bl) (-0.25 * (c + 0.02)) (0.25 * (c + 0.02)) * (1.1 * smooth 6 1 ln)) 0
+  -- Only dialogue shots pay for a depth-aware lens. Reject nearer taps so a face
+  -- stays crisp against defocused signs. The aperture is measured in screen heights.
+  let focus := uni .f "uFocus"
+  iff (focus >. 0.1) do
+    let z ← v (linZ d)
+    let coc ← v (sat ((1.0 - focus / z - 0.14) * 1.35))
+    iff (coc >. 0.025) do
+      let sum ← v c
+      let weight ← v (1 : E .f)
+      let phi ← v (ign fragCoord.xy * 6.283)
+      forN 16 fun i => do
+        let a ← v (phi + toF i * 2.39996)
+        let r ← v (sqrt ((toF i + 0.5) / 16.0) * coc * 0.013)
+        let at' ← v (uv + vec2 (cos a * sz.y / sz.x) (sin a) * r)
+        let w ← v (smooth 1.13 1.49 (linZ (texL tDepth at' 0).x / focus))
+        sum +≔ min (texL t0 at' 0).xyz 15 * w
+        weight +≔ w
+      c ≔ sum / weight
   c ≔ mix c (texL tBloom uv 0).xyz (0.035 + 0.065 * night + 0.03 * rain)
   let l ← v (exp2 (texL tLum (vec2 0.5 0.5) 0).x)
   -- partial adaptation keeps the night dark

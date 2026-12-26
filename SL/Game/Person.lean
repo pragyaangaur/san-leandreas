@@ -38,9 +38,9 @@ def pose (p : Ped) (time : Float) : Array Quat × Quat × Float := Id.run do
   let mut hips := rx (0.05 * run)
   let mut chest := (rx (0.04 + 0.16 * run + breath)).mul (ry (-0.16 * amp * s))
   let mut head := (rx (-0.02 - 0.12 * run)).mul (ry (0.1 * amp * s))
-  let mut la := (rx (armA * s)).mul (rz 0.10)
+  let mut la := (rx (armA * s + 0.066)).mul (rz 0.013)
   let mut le := rx (-(0.18 + 1.25 * run * k))
-  let mut ra := (rx (-armA * s)).mul (rz (-0.10))
+  let mut ra := (rx (-armA * s - 0.042)).mul (rz (-0.022))
   let mut re := rx (-(0.18 + 1.25 * run * k))
   let mut ll := rx (-amp * s - 0.10 * run)
   let mut lk := rx (knee p.ph)
@@ -142,7 +142,11 @@ def draw (s : R.Stage) (p : Ped) (base : Quat) (dt time : Float) : BaseIO Unit :
   let d := dt * p.v
   -- The sign bit of the packed top colour selects Theo’s jacket.
   let top := if p.role == 4 then -p.top.toFloat else p.top.toFloat
-  R.add s (R.pedL + p.style.toUInt32) V3.zero V3.zero V3.zero p.p V3.zero p.skin.toFloat top p.leg.toFloat p.hair.toFloat row.toFloat d.x d.y d.z
+  -- Skinned geometry uses the bone atlas instead of a model matrix. Its first column
+  -- carries the speech envelope, blink offset and costume number.
+  let phase := p.id.toFloat * 0.871
+  let jaw := p.talk * sat (0.34 + 0.31 * (time * 24.0 + phase).sin + 0.31 * (time * 37.0).sin)
+  R.add s (R.pedL + p.style.toUInt32) ⟨jaw, phase, p.style.toFloat⟩ V3.zero V3.zero p.p V3.zero p.skin.toFloat top p.leg.toFloat p.hair.toFloat row.toFloat d.x d.y d.z
   if p.gun > 0 && p.act != .hands && p.act != .phone && p.act != .sit && p.act != .down && p.act != .cower && !p.swim then
     let r := rots[6]!
     let hand := poss[6]! + r.rot (⟨-0.312, 0.835, 0.045⟩ - Human.joints[6]!)

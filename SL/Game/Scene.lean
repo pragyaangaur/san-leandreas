@@ -146,7 +146,8 @@ def build (dt : Float) : G Unit := do
     if p.act != .sit && (p.p - eye).len < 150.0 then Person.draw st p (Quat.yaw p.yaw) dt w.time
   if w.inCar == 0 && !(w.gun == 7 && w.zoom < 0.4) then
     let behind := (w.ceye - w.me.p - ⟨0, 1.5, 0⟩).len
-    if behind > 0.55 then Person.draw st w.me (Quat.yaw w.me.yaw) dt w.time
+    let speaking := w.scene && (match w.lines[0]? with | some (q, _) => q == 0 | none => false)
+    if behind > 0.55 then Person.draw st { w.me with talk := if speaking then 1 else 0 } (Quat.yaw w.me.yaw) dt w.time
   for j in w.junk do
     let q := j.b.q; let k := j.scale
     let o := j.b.p - j.off • j.b.up

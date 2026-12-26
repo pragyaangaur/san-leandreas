@@ -112,7 +112,7 @@ def frame (dt0 : Float) : G Unit := do
   -- A twilight skyline for the title. A clock jump invalidates both the sky and temporal history.
   let hour := s.renderHour
   let frame := if (hour - s.v.hour).abs > 0.35 then 1 else s.v.frame + 1
-  let v := { s.v with time := s.time, dt, frame, wind := s.time, hour, rain := s.rain, wet := s.wet, cover := s.cover, grade := (1.0, 1.0, s.hurt, s.fade) }
+  let v := { s.v with time := s.time, dt, frame, focus := if s.scene then s.v.focus else 0, wind := s.time, hour, rain := s.rain, wet := s.wet, cover := s.cover, grade := (1.0, 1.0, s.hurt, s.fade) }
   R.frame s.l.gfx s.t st v i.w.toUInt32 i.h.toUInt32
   modify fun s => { s with v }
 end Loop

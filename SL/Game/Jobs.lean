@@ -618,12 +618,12 @@ def film : G Unit := do
     else
       let (sp, li) := if speaker == 0 then (a, b) else (b, a)
       let d := (sp - li).flat.norm
-      (up1 li 1.70 - (0.50 - push : Float) • d + (0.50 : Float) • side, up1 sp 1.60, 0.46)
+      (up1 li 1.645 - (0.50 - push : Float) • d + (0.50 : Float) • side, up1 sp 1.555, 0.405)
   -- keep walls out of the picture
   let e := eye - look
   let t ← Map.rayBoxes look e.norm (e.len + 0.2)
   let eye := look + (fmin e.len (fmax 0.5 (t - 0.2))) • e.norm
   let back := (eye - look).norm
   let r := (V3.up.cross back).norm
-  modify fun s => { s with ceye := eye, v := { s.v with eye, back, right := r, up := back.cross r, fov, player := s.me.p } }
+  modify fun s => { s with ceye := eye, v := { s.v with eye, back, right := r, up := back.cross r, fov, focus := (eye - look).len, player := s.me.p } }
 end Jobs

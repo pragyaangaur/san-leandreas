@@ -285,6 +285,7 @@ structure View where
   frame : UInt32
   player : V3
   /-- saturation, exposure, hurt, fade to black -/
+  focus : Float := 0
   grade : Float × Float × Float × Float
   scale : Float
   deriving Inhabited
@@ -561,6 +562,7 @@ def frame (g : Gfx) (t : Targets) (s : Stage) (v : View) (scrW scrH : UInt32) : 
   let (ga, gb, gc, gd) := v.grade
   let (bt, _, _, _) := t.bloom[0]!
   GL.bindTex "t0" 0 t.hist[cur]!; GL.bindTex "t1" 1 t.g3; GL.bindTex "tDepth" 2 t.depth; GL.bindTex "tBloom" 3 bt; GL.bindTex "tLum" 4 g.lumT[cur]!
+  GL.u1f "uFocus" v.focus
   GL.u4f "uGrade" ga gb gc gd
   full
   -- interface

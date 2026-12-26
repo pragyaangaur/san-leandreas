@@ -121,6 +121,125 @@ def sdf (ps : Array Prim) (p : V3) : Float :=
     let h := fmax (q.k - (d - e).abs) 0.0 / q.k
     fmin d e - h * h * q.k * 0.25
 
+/-- Rigid details use the same bone atlas as the surface net. Region 11 is cloth,
+12 metal, 13 light piping, 14 hair, 15 lenses, 16 outerwear and 17 denim. -/
+def part (region bone : UInt32) : UInt32 := Mat.mk region bone bone 0
+
+/-- A tailored shell with elliptical sections. Each row gives height, half-width,
+depth and the displacement along the spine. -/
+def shell (rows : Array (Float × Float × Float × Float)) (bone col region : UInt32) : BaseIO Unit := do
+  let pos := fun (i j : Nat) =>
+    let (y, w, d, z) := rows[i]!
+    let a := j.toFloat * pi / 16.0
+    let ripple := 1.0 + 0.012 * (a * 9.0 + y * 11.0).sin + 0.009 * (a * 17.0 - y * 6.0).sin
+    (⟨a.sin * w * ripple, y, z + a.cos * d * ripple⟩ : V3)
+  grid (rows.size - 1) 32 pos (fun _ _ => (col, part region bone, 0.0)) true
+
+def wardrobe (style : Nat) : BaseIO Unit := do
+  let dark := rgb 27 33 45
+  let leather := rgb 50 56 69
+  let nickel := rgb 171 185 198
+  let gold := rgb 255 178 68
+  let orange := rgb 255 98 24
+  let ice := rgb 60 234 242
+  let white := rgb 245 246 242
+  let f := woman style
+  let sh := if f then 0.88 else if style == 6 then 1.06 else 1.0
+  let metal := part 12 2
+  let hair := part 14 2
+  let jacket := style == 0 || style == 3 || style == 4 || style == 7
+  let accent := if style == 0 then orange else if style == 4 then gold else ice
+  -- Swept, overlapping locks. The tips leave the temples exposed.
+  if style == 0 || style == 1 || style == 3 || style == 6 then
+    for i in [0:23] do
+      let u := (i.toFloat - 11.0) / 11.0
+      let x := 0.074 * u
+      let y := 1.781 - 0.046 * u * u
+      let lean := if f then -0.016 * u else 0.02
+      let high := rndR 35 i.toUInt32 0.006 0.022
+      let tone := shade white (rndR 36 i.toUInt32 0.64 1.0)
+      ball ⟨x, y + high, -0.028⟩ ⟨0.018, 0.026, 0.061⟩ 5 tone hair
+      beam ⟨x, y + high, -0.013⟩ ⟨x - lean, y - 0.017, 0.055 - 0.037 * u * u⟩ 0.011 6 tone hair
+      ball ⟨x - lean, y - 0.017, 0.047 - 0.037 * u * u⟩ ⟨0.013, 0.017, 0.019⟩ 5 tone hair
+  if style == 3 then
+    for i in [0:10] do
+      let a := i.toFloat * pi / 5.0
+      ball ⟨0.037 * a.cos, 1.769 + 0.032 * a.sin, -0.106⟩ ⟨0.027, 0.031, 0.056⟩ 5 white hair
+    beam ⟨0,1.728,-0.10⟩ ⟨0,1.743,-0.115⟩ 0.057 16 gold metal
+    beam ⟨-0.078,1.738,-0.127⟩ ⟨0.086,1.81,-0.121⟩ 0.003 6 gold metal
+    ball ⟨0.086,1.81,-0.121⟩ ⟨0.009,0.009,0.009⟩ 5 ice (part 13 2)
+  for side in [-1.0, 1.0] do
+    if f then
+      -- Pendant hoops and loose locks around the temples.
+      let ring := fun (i : Nat) => let a := i.toFloat * pi / 8.0; (⟨side * (0.091 + 0.014 * a.cos), 1.621 + 0.023 * a.sin, -0.005 - 0.009 * a.cos⟩ : V3)
+      for i in [0:16] do beam (ring i) (ring (i+1)) 0.0028 5 gold metal
+      ball ⟨side * 0.09,1.644,-0.005⟩ ⟨0.008,0.008,0.008⟩ 5 gold metal
+      if style != 5 then
+        for i in [0:4] do
+          let k := i.toFloat
+          let x := side * (0.065 + k * 0.005)
+          beam ⟨x,1.731,0.011⟩ ⟨x + side * 0.008,1.658 - 0.014 * k,0.041 - k * 0.006⟩ (0.005 + 0.001 * k) 5 white hair
+    -- Wraparound lenses, bridge and arms. The lenses track the head bone.
+    if style == 0 || style == 2 || style == 7 then
+      let c := if style == 0 then gold else nickel
+      let rim := fun (i : Nat) =>
+        let a := i.toFloat * pi / 10.0
+        let t := a.cos
+        (⟨side * (0.041 + 0.034 * t), 1.674 + 0.022 * a.sin + 0.004 * t, 0.084 - 0.012 * t⟩ : V3)
+      for i in [0:20] do
+        let a := rim i; let b := rim (i+1)
+        let o : V3 := ⟨side * 0.041,1.674,0.092⟩
+        let m := part 15 2
+        let k ← count
+        for p in [o,a,b] do
+          let n := (⟨side * 0.34 + (p.x - o.x) * 7, (p.y - o.y) * 13, 1⟩ : V3).norm
+          vert p.x p.y p.z n.x n.y n.z 0 0 (rgb 48 79 92) m
+        if side > 0 then tri k (k+1) (k+2) else tri k (k+2) (k+1)
+        beam a b 0.0027 5 c metal
+      beam (rim 0) ⟨side * 0.094,1.683,-0.026⟩ 0.005 6 dark metal
+      beam (rim 10) ⟨0,1.685,0.095⟩ 0.0028 6 c metal
+  if jacket then
+    let w := if f then 0.194 else 0.215
+    -- Separate hem, shell and turned-up collar.
+    shell #[(0.962,0.154,0.113,0), (0.972,0.181,0.128,0), (1.018,0.18,0.132,0)] 1 dark 11
+    shell #[(1.004,0.18,0.132,0), (1.027,0.193,0.144,0), (1.066,0.19,0.139,0),
+      (1.141,0.184,0.133,0), (1.25,w,0.134,0), (1.325,w,0.135,0), (1.393,w,0.111,-0.006),
+      (1.438,w * 0.89,0.087,-0.012), (1.485,0.108,0.08,-0.012)] 1 white 16
+    shell #[(1.454,0.128,0.096,-0.012), (1.495,0.11,0.093,-0.012),
+      (1.54,0.119,0.102,-0.014),(1.546,0.119,0.102,-0.014),(1.545,0.105,0.088,-0.014),
+      (1.486,0.062,0.061,-0.014)] 1 dark 11
+    shell #[(1.521,0.119,0.102,-0.014),(1.531,0.12,0.103,-0.014)] 1 accent 13
+    -- Hardware on the front, angled pockets and a pull tab.
+    bx 0 1.267 0.141 0.011 0.047 0.006 nickel (part 12 1)
+    for side in [-1.0, 1.0] do
+      beam ⟨side * 0.075,1.045,0.135⟩ ⟨side * 0.173,1.153,0.056⟩ 0.009 6 dark (part 11 1)
+      let arm : UInt32 := if side > 0 then 3 else 5
+      let lower := arm + 1
+      let sleeve := fun (t : Float) => (⟨side * sh * (0.19 + t * 0.073),1.404 - 0.265 * t,0⟩ : V3)
+      ball (sleeve 0.05) ⟨0.079,0.08,0.081⟩ 7 white (part 16 arm)
+      beam (sleeve 0.05) (sleeve 0.83) 0.071 12 white (part 16 arm)
+      for k in [0.22,0.32] do beam (sleeve k) (sleeve (k+0.056)) 0.073 12 accent (part 11 arm)
+      ball (sleeve 0.83) ⟨0.071,0.047,0.071⟩ 6 dark (part 11 arm)
+      let wrist := fun (t : Float) => (⟨side * sh * (0.262 + 0.04 * t),1.14 - 0.24 * t,0.02 * t⟩ : V3)
+      beam (wrist 0.72) (wrist 0.95) 0.043 12 dark (part 11 lower)
+      if side > 0 then
+        bx (0.302 * sh + 0.037) 0.917 0.018 0.009 0.047 0.024 leather (part 12 lower)
+        bx (0.302 * sh + 0.047) 0.926 0.018 0.002 0.028 0.018 ice (part 13 lower)
+      let thigh : UInt32 := if side > 0 then 7 else 10
+      let x := side * (if f then 0.181 else 0.17)
+      bx x 0.681 0.002 0.024 0.134 0.063 leather (part 17 thigh)
+      bx (x + side * 0.009) 0.785 0.002 0.022 0.042 0.068 dark (part 11 thigh)
+      bx (x + side * 0.031) 0.788 0 0.003 0.02 0.013 nickel (part 12 thigh)
+  if style != 5 then
+    for side in [-1.0,1.0] do
+      let foot : UInt32 := if side > 0 then 9 else 12
+      let x := side * 0.112
+      ball ⟨x,0.035,0.041⟩ ⟨0.061,0.032,0.147⟩ 7 white (part 11 foot)
+      ball ⟨x,0.066,0.044⟩ ⟨0.059,0.041,0.136⟩ 7 dark (part 11 foot)
+      for i in [0:4] do
+        let z := 0.028 + 0.018 * i.toFloat
+        beam ⟨x - 0.034,0.101,z⟩ ⟨x + 0.034,0.101,z + 0.008⟩ 0.004 5 accent (part 11 foot)
+
 /-- Surface nets over a grid with cells of size `s`. `work` is scratch memory. -/
 def build (style : Nat) (work : UInt32) : BaseIO Unit := do
   let ps := prims style
@@ -178,4 +297,5 @@ def build (style : Nat) (work : UInt32) : BaseIO Unit := do
     if a != ((← loadF32 (at' (x + 1) y z)) < 0.0) then q (← id 0 0 0) (← id 0 1 0) (← id 0 1 1) (← id 0 0 1) a
     if a != ((← loadF32 (at' x (y + 1) z)) < 0.0) then q (← id 0 0 0) (← id 0 0 1) (← id 1 0 1) (← id 1 0 0) a
     if a != ((← loadF32 (at' x y (z + 1))) < 0.0) then q (← id 0 0 0) (← id 1 0 0) (← id 1 1 0) (← id 0 1 0) a
+  wardrobe style
 end Human
