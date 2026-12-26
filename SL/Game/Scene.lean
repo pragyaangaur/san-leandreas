@@ -62,6 +62,15 @@ def car (w : World) (st : R.Stage) (c : Car) (dt night : Float) : BaseIO Unit :=
   if c.shape == 8 then
     let o := b.p - (1.45 : Float) • y
     R.add st R.heliL x y z o mv c.col.x c.col.y c.col.z 0.35 dmg flags 0 0
+    if beams && d < 115.0 then
+      let nose := o + (0.52 : Float) • y + (1.8 : Float) • z
+      let aim := (z - (0.82 : Float) • y).norm
+      R.lamp st nose 58 ⟨480,526,600⟩ aim 0.946
+      if fractF (w.time * 1.16) < 0.13 then
+        glow st (o + (3.16 : Float) • y - (5.3 : Float) • z) 0.51 ⟨1,0.022,0.011⟩ 2.1
+      for side in [-1.0,1.0] do
+        let nav := o + (side * 0.855) • x + (2.15 : Float) • y - (4.5 : Float) • z
+        glow st nav 0.26 (if side > 0 then ⟨1,0.03,0.012⟩ else ⟨0.025,1,0.18⟩) 0.87
     let a := c.spin
     let r := b.q.mul (Quat.yaw a)
     let r0 := b.q.mul (Quat.yaw (a - dt * c.rpm * 34.0))

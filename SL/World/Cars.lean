@@ -313,6 +313,27 @@ def buildHeli : BaseIO Unit := do
   -- tail fins
   bx 0 1.95 (-5.25) 0.035 1.15 0.26 0 Mat.paint
   bx 0 2.12 (-4.5) 0.85 0.045 0.2 0 Mat.paint
+  -- Exhaust shrouds, tail bands and navigation lights.
+  let white := rgb 221 221 210
+  let alloy := Mat.chrome 94
+  for i in [0:3] do
+    let z := -3.72 - 0.21 * i.toFloat
+    let y := 2.01 + 0.055 * (-z - 3.4)
+    let r := 0.217 - 0.039 * (-z - 3.4)
+    beam ⟨0,y,z⟩ ⟨0,y + 0.006,z - 0.112⟩ r 18 (if i == 1 then dk else white) (Mat.plain 106 42)
+  for side in [1.0,-1.0] do
+    let x := side * 0.38
+    let nav := if side > 0 then rgb 253 24 21 else rgb 29 255 114
+    ball ⟨side * 0.855,2.15,-4.5⟩ ⟨0.062,0.048,0.083⟩ 5 nav (Mat.glow 55 90)
+    beam ⟨x,2.52,-0.15⟩ ⟨x,2.48,-1.39⟩ 0.185 12 dk alloy
+    beam ⟨x,2.48,-1.38⟩ ⟨x,2.48,-1.48⟩ 0.187 12 white alloy
+    beam ⟨x,2.48,-1.475⟩ ⟨x,2.48,-1.49⟩ 0.143 12 (rgb 12 12 15) Mat.dark
+    for i in [0:5] do
+      let z := -0.39 - i.toFloat * 0.09
+      beam ⟨x,2.52,z⟩ ⟨x,2.52,z - 0.029⟩ 0.194 12 (rgb 86 91 98) alloy
+    beam ⟨side * 0.77,1.49,1.92⟩ ⟨side * 0.95,1.62,1.22⟩ 0.027 6 dk alloy
+    beam ⟨side * 0.95,1.62,1.22⟩ ⟨side * 1.0,1.64,0.31⟩ 0.027 6 dk alloy
+    beam ⟨side * 0.951,1.62,1.22⟩ ⟨side * 0.73,2.23,1.19⟩ 0.039 6 dk alloy
   -- skids
   for s in [1.0, -1.0] do
     beam ⟨s * 1.05, 0.06, 1.7⟩ ⟨s * 1.05, 0.06, -1.5⟩ 0.05 8 dk (Mat.chrome 100)
