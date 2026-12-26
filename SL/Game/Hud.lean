@@ -353,6 +353,13 @@ def marker (s : World) : BaseIO Unit := do
   let k := if out then fmin 1.0 (fmin (mx / fmax sx.abs 1.0) (my / fmax sy.abs 1.0)) else 1.0
   let k := if z < 0.05 then fmin (mx / fmax sx.abs 1.0) (my / fmax sy.abs 1.0) else k
   let x := hw + sx * k; let y := hh + sy * k
+  -- Keep the off-screen direction and its distance clear of the radar,
+  -- speedometer, district caption and the two lines of driving hints.
+  let y := if !out then y
+    else if x < 244*u || x > c.w - (if s.areaT > 0 then 398 else 210)*u then
+      fmin y (c.h - 260*u)
+    else if s.noteT > 0 && (x - hw).abs < 414*u then fmin y (c.h - 165*u)
+    else y
   let d := g.distF s.me.p
   let r := (if out then 9.0 else 8.0 + 1.0 * (s.time * 4.0).sin) * u
   diamond c x y (r + 2.5 * u) ink 0.8
