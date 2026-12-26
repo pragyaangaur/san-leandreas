@@ -159,7 +159,8 @@ def radar (s : World) : BaseIO Unit := do
       let z := size * u
       box c (cx + x * k - z - 1.2 * u) (cy + y * k - z - 1.2 * u) (2.0 * z + 2.4 * u) (2.0 * z + 2.4 * u) (z + 1.2 * u) ink 0.85
       box c (cx + x * k - z) (cy + y * k - z) (2.0 * z) (2.0 * z) z col 1
-  arrow c cx cy (9.0 * u) (s.cyaw - s.me.yaw) white 1
+  arrow c cx cy (14.0 * u) (s.cyaw - s.me.yaw) ink 1
+  arrow c cx cy (10.0 * u) (s.cyaw - s.me.yaw) white 1
   -- north, health and armour
   let (nx, ny) := (sn * (0.0 - 1.0) * -1.0, cs * -1.0)
   label c "N" (cx + nx * (r - 9.0 * u)) (cy + ny * (r - 9.0 * u) + 5.0 * u) (13.0 * u) 1 white 0.9 1
@@ -178,17 +179,32 @@ def dash (s : World) : BaseIO Unit := do
   let kmh := q.b.v.len * 3.6
   let heli := q.shape == 8
   let f := if heli then sat (q.b.p.y / 340.0) else q.rpm
-  box c (cx - r - 6.0 * u) (cy - r - 6.0 * u) (2.0 * r + 12.0 * u) (2.0 * r + 12.0 * u) (r + 6.0 * u) ink 0.45
-  -- the dial leaves a gap at the bottom
-  ring c cx cy r (3.6 * u) 1 white 0.16
-  ring c cx cy r (3.6 * u) (sat f) (if f > 0.93 && !heli then coral else gold) 0.95
-  label c s!"{kmh.toUInt32}" cx (cy + 10.0 * u) (38.0 * u) 1 white 1 1
-  label c "KM/H" cx (cy + 27.0 * u) (11.0 * u) 0 white 0.7 1
-  label c (if heli then s!"{q.b.p.y.toUInt32} M" else if q.b.v.dot q.b.fwd < -0.6 then "R" else s!"{q.gear}") cx (cy - 24.0 * u) (15.0 * u) 1 gold 1 1
-  -- turbo around the dial, and a warning for burst tyres
+  let polar := fun (t radius : Float) =>
+    let angle := (t * 1.5 - 0.75) * pi
+    (cx + angle.sin * radius * u, cy - angle.cos * radius * u)
+  box c (cx - 72*u) (cy - 72*u) (144*u) (144*u) (72*u) ink 0.76
+  ring c cx cy (72*u) (1*u) 1 white 0.28
+  -- A three-quarter tachometer, with a fixed redline and a live needle.
+  for i in [0:41] do
+    let t := i.toFloat / 40
+    let major := i % 5 == 0
+    let (x,y) := polar t (if major then 49 else 54)
+    let (a,b) := polar t 60
+    let col := if !heli && i ≥ 35 then coral else if t ≤ f then gold else white
+    seg c x y a b ((if major then 3.5 else 2.2) * u) col (if t ≤ f || i ≥ 35 then 1 else 0.36)
+  let (x,y) := polar (sat f) 46
+  let (a,b) := polar (sat f) 61
+  seg c x y a b (3.4*u) white 1
+  label c s!"{kmh.toUInt32}" cx (cy + 11*u) (39*u) 1 white 1 1
+  label c "KM/H" cx (cy + 27*u) (12*u) 0 white 0.84 1
+  if !heli then box c (cx-12*u) (cy-41*u) (24*u) (20*u) (4*u) gold 0.94
+  label c (if heli then s!"{q.b.p.y.toUInt32} M" else if q.b.v.dot q.b.fwd < -0.6 then "R" else s!"{q.gear}") cx (cy - 25*u) (15*u) 1 (if heli then gold else ink) 1 1
   if !heli then
-    ring c cx cy (r + 9.0 * u) (3.0 * u) 1 ink 0.4
-    ring c cx cy (r + 9.0 * u) (3.0 * u) (sat q.turbo) (if q.burn then white else sky) (if q.turbo < 0.1 then 0.4 else 0.95)
+    for i in [0:24] do
+      let (x,y) := polar (i.toFloat / 24) 66
+      let (a,b) := polar ((i.toFloat + 0.8) / 24) 66
+      seg c x y a b (4*u) (if q.burn then white else sky) (if i.toFloat < q.turbo*24 then 1 else 0.22)
+    label c "BOOST" cx (cy+56*u) (11*u) 1 (if q.burn then white else sky) 1 1
     if q.flats != 0 then label c "TYRE BURST" cx (cy - r - 18.0 * u) (14.0 * u) 1 (if fractF (s.time * 2.0) < 0.5 then coral else white) 1 1
   let hp := sat (q.hp * 0.01)
   box c (cx - 34.0 * u) (cy + 36.0 * u) (68.0 * u) (4.0 * u) (2.0 * u) white 0.2
@@ -304,8 +320,8 @@ def task (s : World) : BaseIO Unit := do
   let y2 ← para c tip (x + pad) (y1 + 25.0 * u) (14.5 * u) 0 white 1 tw false
   let bar := match current s with | some (_, .tail ..) => true | _ => false
   let hh := y2 - y + (if s.jobT > 0.0 then 40.0 * u else 0.0) + (if bar then 14.0 * u else 0.0) + 14.0 * u
-  box c x y w hh (9.0 * u) ink 0.62
-  box c x (y + 9.0 * u) (3.5 * u) (hh - 18.0 * u) (1.7 * u) gold 1
+  box c x y w hh (5.0 * u) ink 0.74
+  box c x y (4.0 * u) hh (1.5 * u) gold 1
   label c head (x + pad) (y + 24.0 * u) (14.0 * u) 1 gold 1 0
   label c sub (x + w - pad) (y + 24.0 * u) (14.0 * u) 1 white 0.7 2
   let _ ← para c main (x + pad) (y + 52.0 * u) (20.0 * u) 0 white 1 tw true
@@ -383,7 +399,10 @@ def messages (s : World) (hint : String) : BaseIO Unit := do
   if hint != "" then plate c hint mid (c.h - 108.0 * u) (18.0 * u) gold 1
   if s.areaT > 0.0 then
     let a := sat (s.areaT * 1.5) * sat ((4.0 - s.areaT) * 2.0)
-    label c s.area (c.w - 34.0 * u) (c.h - 208.0 * u) (30.0 * u) 1 white a 2
+    let px := c.w - (34.0 - 12.0 * (1.0 - a)) * u
+    let py := c.h - 208.0 * u
+    label c s.area px py (30.0 * u) 1 white a 2
+    box c (px - 64.0*u*a) (py + 9*u) (64.0*u*a) (3*u) 0 gold a
   if s.lines.size > 0 then speech c s
   if s.count > 0.0 then label c (if s.count < 0.6 then "GO" else s!"{s.count.ceil.toUInt32 - 1}") mid (c.h * 0.42) (120.0 * u) 1 (if s.count < 0.6 then mint else white) 1 1
   let b := s.banner
@@ -501,7 +520,8 @@ def draw (hint : String) (w h : Float) : G Unit := do
   if s.menu == 2 then bigMap c s; return
   if s.scene then scene c s; return
   if s.over ≤ 0.0 then
-    marker c s; radar c s; dash c s; corner c s; cross c s
+    marker c s; dash c s; corner c s; cross c s
+    if s.menu != 1 then radar c s
     if s.menu != 1 then task c s
   messages c s hint
   if s.menu == 1 then sandbox c s

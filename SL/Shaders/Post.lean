@@ -207,7 +207,17 @@ def uiFS : Sh Unit := do
     let m ← v (tex (samp "tMap") uv).xyz
     let r ← v (length l)
     a ≔ sel (k.y >. 0.5) (smooth 0.75 (-0.75) (r - hs.x)) 1
-    col ≔ m * c.xyz)
+    col ≔ m * c.xyz
+    -- Keep the atlas in daylight colours on the full map. On the radar,
+    -- separate the lit streets from muted block footprints and green space.
+    iff (k.y >. 0.5) do
+      let land ← v (mix (vec3 0.055 0.076 0.12) (vec3 0.22 0.28 0.37) (smooth 0.36 0.78 m.x))
+      let park ← v (smooth 0.065 0.16 (m.y - m.z))
+      let sea ← v (smooth 0.07 0.21 (m.z - m.x))
+      land ≔ mix land (vec3 0.075 0.29 0.24) park
+      land ≔ mix land (vec3 0.06 0.21 0.37) sea
+      let streets ← v (smooth 0.79 0.945 (min m.x m.y))
+      col ≔ mix land (vec3 0.75 0.82 0.88) streets)
   o0 ≔ v3w col (a * c.w)
 
 end Sh
