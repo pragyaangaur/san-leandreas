@@ -570,7 +570,7 @@ def camera (i : Input) (dt : Float) : G Unit := do
     -- the view turns together with the car, and then it slides back behind it
     let yawNow := yawOf fw
     let turn := wrapA (yawNow - s.carYaw)
-    if !aimHeld && c.b.up.y > 0.4 && turn.abs < 0.3 && s.idle < 8.9 then s := { s with cyaw := wrapA (s.cyaw + 0.72 * turn) }
+    if !aimHeld && c.b.up.y > 0.4 && turn.abs < 0.3 && s.idle < 8.9 then s := { s with cyaw := wrapA (s.cyaw + (if c.shape == 8 then 0.72 else 0.91) * turn) }
     s := { s with carYaw := yawNow }
     if !aimHeld then
       let ease := smoothF 0.4 1.6 s.idle

@@ -95,12 +95,13 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
   let bent := (1.0 - health) * 0.05 * (if c.id % 2 == 0 then 1.0 else -1.0) * sat (vf.abs * 0.1)
   -- The player steers through a spring, because a key is either up or down. The largest angle follows the grip that the tyres have at this speed.
   let side := Float.atan2 (b.v.dot l) (fmax vf.abs 0.1)
+  -- Keep enough lock for city turns. The extra lock tapers at motorway speed.
+  let most := 0.11 + 0.48 / (1.0 + 0.0045 * vf * vf)
+  let drift := if vf > 5.0 then clampF (side - clampF side (-0.05) 0.05) (-0.5) 0.5 else 0.0
   let (st, stV) := if c.role != 2 then (approach c.steer (c.d.steer * lim + bent) (dt * (if c.d.steer.abs < 0.05 then 3.4 else 2.3)), 0.0) else
-    let most := fmin 0.56 (0.055 + 25.0 / fmax (vf * vf) 1.0)
     -- in a slide the front wheels turn a little towards the way the car really goes
-    let drift := if vf > 5.0 then clampF (side - clampF side (-0.05) 0.05) (-0.5) 0.5 else 0.0
     let goal := clampF (c.d.steer * most * (if c.d.hand then 1.35 else 1.0) + drift * (if c.d.hand then 0.35 else 0.75) + bent) (-0.6) 0.6
-    let k := if goal.abs < c.steer.abs || goal * c.steer < 0.0 then 13.0 else 9.5
+    let k := if goal.abs < c.steer.abs || goal * c.steer < 0.0 then 30.0 else 17.5
     let a := k * k * (goal - c.steer) - 2.0 * k * c.steerV
     let v := c.steerV + a * dt
     (c.steer + v * dt, v)
@@ -204,6 +205,31 @@ def carStep (c : Car) (dt grav wet : Float) : BaseIO (Car × Float) := do
     b := { b with w := (1.0 - 1.1 * dt) • b.w }
     -- stability control: damp a spin that the driver did not ask for with the handbrake
     if !c.d.hand && c.d.steer * b.w.y ≤ 0.02 then b := { b with w := ⟨b.w.x, b.w.y * (1.0 - 1.9 * dt), b.w.z⟩ }
+    -- Active roll damping while cornering. Work about the longitudinal
+    -- axis only, leaving suspension pitch and flight unconstrained.
+    if c.role == 2 && !c.d.hand && u.dot n > 0.72 && vf > 3 then
+      let roll := b.w.dot f
+      let level := 12.0 * (u.cross n).dot f
+      let gain := smoothF 3 9 vf * smoothF 0.72 0.94 (u.dot n)
+      b := { b with w := b.w + (damp roll level (23.0 * gain) dt - roll) * f }
+    -- Arcade cornering for the player. Steer the ground velocity around
+    -- the road normal as well as the chassis. Pure yaw assistance on its
+    -- own makes the car face the exit while sliding into the far kerb.
+    if c.role == 2 && !c.d.hand && touch ≥ 3 && vf > 3.0 && u.dot n > 0.82 then
+      let request := clampF ((st - bent - 0.75 * drift) / most) (-1) 1
+      let traction := sat (mu / 1.32) * (if c.flats == 0 then 1.0 else 0.46)
+      let authority := smoothF 3.0 8.0 vf * smoothF 0.83 0.32 side.abs
+      let rate := fmin (vf * 0.215) (2.34 - 1.36 * smoothF 15.0 47.0 vf)
+      let target := request * rate * (0.46 + 0.54 * traction) * (2.72 / (sh.zf - sh.zr))
+      let yaw := b.w.dot n
+      let turn := damp yaw target ((if request.abs < 0.25 then 24.0 else 19.0) * authority) dt
+      let w := b.w + (turn - yaw) * n
+      let slipAngle := Float.atan2 (b.v.dot l) (fmax 0.1 (b.v.dot f))
+      let lag := -turn * 0.065
+      let correction := clampF (wrapA (lag - slipAngle) * 10.0 + turn) (-2.60) 2.60
+      let arc := dt * authority * (0.52 + 0.48 * traction) * correction
+      let v := (Quat.axis n arc).rot b.v
+      b := { b with w, v }
     b := { b with v := b.v + (-dt * 0.022 * sp * grav) * n }
   else
     b := { b with w := (1.0 - 0.5 * dt) • b.w }
