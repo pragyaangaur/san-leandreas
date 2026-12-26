@@ -147,8 +147,8 @@ def buildCar (c : CarShape) : BaseIO Unit := do
     if i < nNose then
       if i == 0 then (black, Mat.plain 150 0, 0.0)
       else if i ≤ 2 && a < 0.72 then (rgb 26 26 28, Mat.plain 160 0, 0.0)
-      else if i ≥ 6 && i ≤ 7 && a > 0.58 then (0, Mat.head, 0.0)
-      else if i ≥ 5 && i ≤ 7 && a < 0.5 then (rgb 60 60 64, Mat.chrome (if j % 2 == 0 then 70 else 160), 0.0)
+      else if i ≥ 6 && i ≤ 7 && a > 0.58 then (rgb 39 48 62, Mat.chrome 84, 0.0)
+      else if i ≥ 5 && i ≤ 7 && a < 0.5 then (rgb 29 31 36, Mat.chrome 124, 0.0)
       else (paintC, Mat.paint, 0.0)
     else if i ≥ nNose + nTop then
       let k := i - nNose - nTop
@@ -160,6 +160,24 @@ def buildCar (c : CarShape) : BaseIO Unit := do
       if c.kind == 1 && z < c.zd - 0.1 && z > -h + 0.26 && a < 0.86 then (rgb 44 44 46, Mat.plain 190 0, 0.0)
       else (paintC, Mat.paint, if (z - (c.zd - 0.08)).abs < 0.05 && a < 0.8 && c.kind == 0 then 0.9 else 0.0)
   grid nu nv shell shellM true
+  -- Follow the bumper loft so the running lights wrap around the corners.
+  let lens := fun (i j : Nat) (t : Float) => (1.0-t) * shell i j + t * shell (i+1) j + (⟨0,0,0.012⟩ : V3)
+  for j in [0:20] do
+    if j < 4 || j ≥ 16 then
+      beam (lens 7 j 0.81) (lens 7 (j+1) 0.81) 0.013 6 0 Mat.head
+      if j == 0 || j == 19 then
+        let k := if j == 0 then 1 else 19
+        beam (lens 6 k 0.08) (lens 7 k 0.81) 0.012 6 0 Mat.head
+      else
+        let a := lens 6 j 0.74
+        let b := lens 6 (j+1) 0.74
+        ball ((0.5 : Float) * (a + b)) ⟨0.034,0.029,0.029⟩ 5 0 Mat.head
+    if j ≥ 5 && j < 15 then
+      for i in [5:8] do
+        beam (lens i j 0.42) (lens i (j+1) 0.42) 0.009 5 (rgb 144 154 167) (Mat.chrome 78)
+  let badge := lens 6 10 0.42
+  ball badge ⟨0.067,0.052,0.025⟩ 7 (rgb 193 201 216) (Mat.chrome 58)
+  ball (badge + ⟨0,0,0.014⟩) ⟨0.051,0.039,0.019⟩ 7 black Mat.dark
   -- cabin: windscreen, roof and rear window as one loft
   let nc := 30
   let rail := fun (z : Float) =>
@@ -274,6 +292,9 @@ def buildWheel : BaseIO Unit := do
       quad (p 0.10 a 0.24 (-0.05)) (p 0.66 b 0.27 (-0.045)) (p 0.66 b 0.27 0.045) (p 0.10 a 0.24 0.05) (rgb 205 207 212) (Mat.chrome 60)
       quad (p 0.10 a 0.24 0.05) (p 0.66 b 0.27 0.045) (p 0.66 b 0.10 0.045) (p 0.10 a 0.08 0.05) (rgb 150 152 158) (Mat.chrome 90)
       quad (p 0.10 a 0.08 (-0.05)) (p 0.66 b 0.10 (-0.045)) (p 0.66 b 0.27 (-0.045)) (p 0.10 a 0.24 (-0.05)) (rgb 150 152 158) (Mat.chrome 90)
+    let angle := (i.toFloat + 0.5) * 2.0 * pi / 5.0
+    let point := fun (x r : Float) => (⟨x, r * angle.cos, r * angle.sin⟩ : V3)
+    beam (point 0.23 0.158) (point 0.29 0.158) 0.032 6 (rgb 61 64 71) (Mat.chrome 68)
   ball ⟨0.22, 0, 0⟩ ⟨0.06, 0.13, 0.13⟩ 8 (rgb 210 212 216) (Mat.chrome 50)
 
 /-- A light helicopter with a bubble cabin, facing +z. The rotors are separate meshes. -/
