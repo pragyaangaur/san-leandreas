@@ -74,7 +74,7 @@ def car (w : World) (st : R.Stage) (c : Car) (dt night : Float) : BaseIO Unit :=
   else
     let sh := Cars.shapes[c.shape]!
     let o := b.p - Phys.comY • y
-    R.add st (R.carBase + c.shape.toUInt32) x y z o mv c.col.x c.col.y c.col.z (if c.dead then 0.0 else 0.35) (if c.dead then 1.0 else dmg) flags 0 (rnd c.id.toUInt32 1)
+    R.add st (R.carBase + c.shape.toUInt32) x y z o mv c.col.x c.col.y c.col.z (if c.dead then 0.0 else 0.35) (if c.dead then 1.0 else dmg) flags (if c.shape == 7 then 1 else 0) (rnd c.id.toUInt32 1)
     if d < 190.0 then
       for i in [0:4] do
         let s := if i % 2 == 0 then 1.0 else -1.0

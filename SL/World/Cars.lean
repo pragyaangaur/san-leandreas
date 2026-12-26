@@ -153,8 +153,8 @@ def buildCar (c : CarShape) : BaseIO Unit := do
     else if i ≥ nNose + nTop then
       let k := i - nNose - nTop
       if k ≥ 7 then (black, Mat.plain 150 0, 0.0)
-      else if k ≥ 1 && k ≤ 2 && (a > 0.5 || (c.kind == 0 && c.spoiler)) then (0, Mat.tail, 0.0)
-      else (paintC, Mat.paint, if k == 3 && a < 0.8 then 0.0 else 0.0)
+      else if k ≥ 1 && k ≤ 2 then (black, Mat.dark, 0.0)
+      else (paintC, Mat.paint, 0.0)
     else
       let (z, _, _) := station i
       if c.kind == 1 && z < c.zd - 0.1 && z > -h + 0.26 && a < 0.86 then (rgb 44 44 46, Mat.plain 190 0, 0.0)
@@ -207,15 +207,40 @@ def buildCar (c : CarShape) : BaseIO Unit := do
     grid nc 6 sideP sideM (side < 0)
   -- dark underside and wheel wells
   bx 0 (c.sill - 0.04) 0 (c.wid * 0.5 - 0.27) (c.nose * 0.62) (h - 0.42) (rgb 10 10 11) Mat.dark
-  -- number plates, exhaust pipes, wipers
-  bx 0 (c.sill + 0.24) (-h - 0.115) 0.26 0.12 0.012 (rgb 225 225 215) (Mat.plain 110 0)
-  bx 0 (c.sill + 0.16) (h + 0.055) 0.26 0.11 0.012 (rgb 225 225 215) (Mat.plain 110 0)
-  for s in [1.0, -1.0] do
-    beam ⟨s * c.wid * 0.3, c.sill + 0.0, -h - 0.13⟩ ⟨s * c.wid * 0.3, c.sill + 0.02, -h + 0.3⟩ 0.04 10 (rgb 190 190 195) (Mat.chrome 50)
-  if c.spoiler then
+  -- Recessed tail panel. The lenses sit just proud of the curved bumper.
+  let lampY := c.tail - 0.055 - (c.tail - c.sill - 0.095) * 0.22
+  let chrome := Mat.chrome 54
+  let metal := rgb 230 232 236
+  let sport := c.spoiler
+  bx 0 (lampY - 0.085) (-h + 0.082) 0.793 0.175 0.076 black Mat.dark
+  bx 0 (lampY - 0.012) (-h + 0.003) 0.135 0.024 0.009 metal chrome
+  for side in [1.0, -1.0] do
+    let n := if sport then 3 else 2
+    let w := 0.42 / n.toFloat
+    for i in [0:n] do
+      let x := side * (0.34 + w * (i.toFloat + 0.5))
+      let ht := if sport then 0.14 - 0.014 * i.toFloat else 0.092
+      bx x (lampY - ht * 0.5) (-h) (w * 0.39) ht 0.012 0 Mat.tail
+      bx x (lampY - ht * 0.27) (-h - 0.013) (w * 0.24) (ht * 0.54) 0.003 black Mat.dark
+    bx (side * 0.289) (lampY - 0.027) (-h) 0.028 0.054 0.009 metal chrome
+    -- Reflector and exhaust rim with a dark bore
+    bx (side * 0.65) (c.sill + 0.157) (-h + 0.007) 0.101 0.027 0.014 0 Mat.tail
+    let x := side * 0.57
+    let y := c.sill + 0.055
+    beam ⟨x, y, -h - 0.083⟩ ⟨x, y, -h + 0.29⟩ 0.071 14 metal chrome
+    beam ⟨x, y, -h - 0.086⟩ ⟨x, y, -h - 0.081⟩ 0.053 14 black Mat.dark
+  let py := c.sill + 0.185
+  bx 0 (py - 0.021) (-h - 0.015) 0.252 0.189 0.041 black Mat.dark
+  quadUV ⟨0.226, py, -h - 0.058⟩ ⟨-0.226, py, -h - 0.058⟩
+    ⟨-0.226, py + 0.145, -h - 0.058⟩ ⟨0.226, py + 0.145, -h - 0.058⟩ 0 0 1 1 metal Mat.plate
+  if sport then
     let y := topY c (-h + 0.2)
-    bx 0 (y + 0.13) (-h + 0.22) (c.wid * 0.43) 0.03 0.13 paintC Mat.paint
-    for s in [1.0, -1.0] do bx (s * c.wid * 0.32) (y - 0.02) (-h + 0.24) 0.02 0.16 0.07 black (Mat.plain 100 0)
+    bx 0 (y + 0.11) (-h + 0.2) (c.wid * 0.43) 0.035 0.118 black Mat.dark
+    bx 0 (y + 0.105) (-h + 0.078) 0.192 0.025 0.008 0 Mat.tail
+    for side in [1.0, -1.0] do
+      bx (side * c.wid * 0.32) (y - 0.02) (-h + 0.24) 0.022 0.16 0.07 black Mat.dark
+      bx (side * c.wid * 0.43) (y + 0.089) (-h + 0.21) 0.018 0.097 0.148 paintC Mat.paint
+      bx (side * 0.255) (c.sill - 0.023) (-h + 0.015) 0.017 0.146 0.132 black Mat.dark
   if c.kind == 1 then
     bx 0 (c.deck - 0.02) (-h + 0.17) (c.wid * 0.44) 0.03 0.03 black (Mat.plain 100 0)
   if c.topper == 1 then

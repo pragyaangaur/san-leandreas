@@ -33,6 +33,7 @@ def mHead : Nat := 24
 def mTail : Nat := 25
 def mDark : Nat := 26
 def mSiren : Nat := 27
+def mPlate : Nat := 28
 def mSkin : Nat := 30
 
 def aPos := attr 0 .v3 "aPos"
@@ -439,27 +440,46 @@ def surfFS (k : Kind) : Sh Unit := do
       s.alb ≔ mix (base * (0.9 + 0.25 * fl)) (vec3 0.12 0.1 0.08) dirt
       s.metal ≔ vICol.w * (1.0 - dirt)
       s.rough ≔ mix (0.16 : E .f) 0.75 (dirt + 0.0)
+      -- Paired graphite stripes on the muscle car, masked off the shoulders.
+      let stripe ← v (band 0.045 0.217 (abs vLoc.x) + band 0.24 0.255 (abs vLoc.x))
+      let decal ← v (sat stripe * vIPar.z * smooth 0.89 0.95 vLoc.y)
+      s.alb ≔ mix s.alb (vec3 0.017 0.023 0.034) decal
+      s.rough ≔ mix s.rough 0.31 decal
       -- panel gaps drawn by the mesh in uv.x
       let gap ← v <| smooth 0.5 1.0 vUV.x
       s.alb *≔ 1.0 - 0.85 * gap
       s.rough ≔ mix s.rough 0.9 gap) do
     ifel (is mGlass) (do
-      s.alb ≔ vec3 0.09 0.1 0.11
+      s.alb ≔ vec3 0.14 0.19 0.23
       s.metal ≔ (1 : E .f)
       s.rough ≔ (0.04 : E .f)
       let ck ← v <| smooth 0.5 0.0 (abs (noise3 (vLoc * 9.0) - 0.5) * 9.0) * smooth 0.35 0.6 vIPar.x
       s.alb ≔ mix s.alb (vec3 0.7 0.72 0.74) ck
       s.rough ≔ mix s.rough 0.6 ck
-      s.emi ≔ ambCol * 0.012) do
+      let wire ← v (lineAt 0.026 (vLoc.z * 10.0) * smooth 12 4 dist * step 0.26 s.n.y)
+      s.alb *≔ 1.0 - 0.44 * wire
+      s.emi ≔ ambCol * 0.006) do
     ifel (is mHead) (do
       s.alb ≔ vec3 0.75 0.78 0.8
       s.metal ≔ (0.8 : E .f)
       s.rough ≔ (0.12 : E .f)
       s.emi ≔ vec3 1 0.93 0.8 * (mod vIPar.y 2 * 16.0)) do
+    ifel (is mPlate) (do
+      -- Stable per-car registration from the existing instance seed and font atlas.
+      let u ← v (vUV.x * 6.6 - 0.3)
+      let i ← v (floor u)
+      let digit ← v (floor (hash21 (vec2 vIPar.w i) * 10.0))
+      let ch ← v (sel (i <. 1) (51 : E .f) (sel (i <. 2) 44 (16.0 + digit)))
+      let cell ← v (vec2 (mod ch 16) (floor (ch / 16.0)))
+      let tc ← v (vec2 (0.08 + fract u * 0.46) (0.84 - vUV.y * 0.86))
+      let ink ← v ((texL tFont ((cell + tc) / vec2 16 12) 0).x * band 0 6 u * smooth 24 8 dist)
+      s.alb ≔ mix (mix (vec3 0.88 0.86 0.73) (vec3 0.9 0.095 0.02) (step 0.84 vUV.y)) (vec3 0.01 0.018 0.045) ink
+      s.emi ≔ s.alb * (0.085 + night * 0.17)
+      s.rough ≔ (0.38 : E .f)) do
     ifel (is mTail) (do
       s.alb ≔ vec3 0.42 0.012 0.012
       s.rough ≔ (0.14 : E .f)
-      s.emi ≔ vec3 1 0.03 0.015 * (mod vIPar.y 2 * 1.2 + mod (floor (vIPar.y / 2.0)) 2 * 9.0)) do
+      s.emi ≔ vec3 1 0.012 0.004 * (0.42 + mod vIPar.y 2 * 1.9 + mod (floor (vIPar.y / 2.0)) 2 * 9.0)) do
     ifel (is mSiren) (do
       let on ← v <| mod (floor (vIPar.y / 4.0)) 2
       let side ← v <| step 0 vLoc.x

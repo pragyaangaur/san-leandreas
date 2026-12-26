@@ -42,6 +42,7 @@ def head : UInt32 := 24
 def tail : UInt32 := 25
 def dark : UInt32 := 26
 def siren : UInt32 := 27
+def plate : UInt32 := 28
 end Mat
 
 /-- pack a colour from 0..255 components -/

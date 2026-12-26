@@ -458,7 +458,7 @@ def frame (g : Gfx) (t : Targets) (s : Stage) (v : View) (scrW scrH : UInt32) : 
   GL.clear 3 0 0 0 0
   GL.state 1 1 0
   let fr := frustum v tx ty
-  GL.useProg p.gInst
+  GL.useProg p.gInst; GL.bindTex "tFont" 0 g.font
   for (l, me) in instMeshes g do drawInst s l me
   GL.useProg p.gPed; GL.bindTex "tBones" 3 g.bones
   for k in [0:8] do drawInst s (pedL + k.toUInt32) g.peds[k]!
